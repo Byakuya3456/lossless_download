@@ -2106,41 +2106,34 @@ async def update_settings(settings: SettingsUpdate):
     if not raw_path or "\x00" in raw_path:
         raise HTTPException(status_code=400, detail="Invalid download path")
 
-    resolved = Path(raw_path).resolve()
-    # Reject filesystem roots and protected OS system directories
-    if resolved == Path(resolved.anchor):
-        raise HTTPException(status_code=400, detail="Cannot use a filesystem or drive root as download path")
-
-    protected_prefixes = {
-        Path("/etc").resolve(),
-        Path("/usr").resolve(),
-        Path("/bin").resolve(),
-        Path("/sbin").resolve(),
-        Path("/var").resolve(),
-        Path("/System").resolve(),
-    }
-    if os.name == "nt":
-        win_dir = os.environ.get("WINDIR", r"C:\Windows")
-        prog_files = os.environ.get("PROGRAMFILES", r"C:\Program Files")
-        prog_x86 = os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")
-        protected_prefixes.update({
-            Path(win_dir).resolve(),
-            Path(prog_files).resolve(),
-            Path(prog_x86).resolve(),
-        })
-
-    if any(resolved == p or p in resolved.parents for p in protected_prefixes):
-        raise HTTPException(status_code=400, detail="Protected system directories cannot be used as download path")
-
-    if not os.path.exists(str(resolved)):
+    norm_path = os.path.realpath(os.path.abspath(raw_path))
+    allowed_roots = [
+        os.path.realpath(BASE_DIR),
+        os.path.realpath(str(Path.home())),
+        os.path.realpath(tempfile.gettempdir()),
+    ]
+    is_allowed = False
+    for root in allowed_roots:
         try:
-            os.makedirs(str(resolved), exist_ok=True)
-        except Exception as e:
-            raise HTTPException(status_code=400, detail=f"Invalid path: {str(e)}")
+            if os.path.commonpath([root, norm_path]) == root:
+                is_allowed = True
+                break
+        except ValueError:
+            continue
 
-    save_settings({"download_path": str(resolved)})
+    if not is_allowed:
+        raise HTTPException(status_code=400, detail="Download path must be within your home, app, or temp directory")
+
+    if not os.path.exists(norm_path):
+        try:
+            os.makedirs(norm_path, exist_ok=True)
+        except Exception as e:
+            print(f"Failed to create download path {norm_path}: {e}")
+            raise HTTPException(status_code=400, detail="Invalid or inaccessible download path")
+
+    save_settings({"download_path": norm_path})
     try:
-        await db.set_setting("download_path", str(resolved))
+        await db.set_setting("download_path", norm_path)
     except Exception:
         pass
     return {"status": "success"}
@@ -2230,7 +2223,8 @@ async def inspect_media(req: InspectRequest):
     except DownloaderError as de:
         return {"status": "error", "message": str(de.message)}
     except Exception as e:
-        return {"status": "error", "message": f"Inspection failed: {str(e)}"}
+        print(f"Inspection error: {e}")
+        return {"status": "error", "message": "Inspection failed. Please verify the URL and try again."}
     finally:
         if extract_lease:
             proxy_manager.release_proxy(extract_lease)
@@ -2453,7 +2447,8 @@ async def extract_browser_cookies(req: CookieExtractRequest):
         else:
             return {"status": "error", "message": f"Could not extract cookies from {browser.capitalize()}: {output[:200]}"}
     except Exception as e:
-        return {"status": "error", "message": f"Cookie extraction failed: {str(e)}"}
+        print(f"Cookie extraction failed: {e}")
+        return {"status": "error", "message": "Cookie extraction failed. Please ensure the browser is closed and try again."}
 
 
 @app.post("/api/engine/update")
@@ -2478,7 +2473,8 @@ async def update_engine():
             "message": f"Updated yt-dlp to {new_version}" if new_version != current_version else f"yt-dlp is already at latest version ({current_version})"
         }
     except Exception as e:
-        return {"status": "error", "message": f"Update failed: {str(e)}"}
+        print(f"Engine update failed: {e}")
+        return {"status": "error", "message": "Engine update failed. Check server logs for details."}
 
 
 if __name__ == "__main__":

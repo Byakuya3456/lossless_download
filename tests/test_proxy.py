@@ -490,9 +490,11 @@ async def test_canary_tier1_success_and_tier2_204(monkeypatch):
             pass
 
         async def get(self, url, *args, **kwargs):
-            if "cloudflare.com" in url:
+            from urllib.parse import urlparse
+            host = (urlparse(url).hostname or "").lower()
+            if host == "cloudflare.com" or host.endswith(".cloudflare.com"):
                 return DummyResponse(200, "ip=198.51.100.25\nloc=US\n")
-            elif "youtube.com" in url:
+            elif host == "youtube.com" or host.endswith(".youtube.com"):
                 return DummyResponse(204, "")
             return DummyResponse(404, "")
 
@@ -572,9 +574,11 @@ async def test_canary_tier2_429_trips_circuit_breaker(monkeypatch):
             pass
 
         async def get(self, url, *args, **kwargs):
-            if "cloudflare.com" in url:
+            from urllib.parse import urlparse
+            host = (urlparse(url).hostname or "").lower()
+            if host == "cloudflare.com" or host.endswith(".cloudflare.com"):
                 return DummyResponse(200, "ip=198.51.100.25\nloc=DE\n", url)
-            elif "youtube.com" in url:
+            elif host == "youtube.com" or host.endswith(".youtube.com"):
                 return DummyResponse(429, "Too Many Requests", url)
             return DummyResponse(404, "", url)
 
@@ -617,9 +621,11 @@ async def test_canary_tier2_bot_challenge_detection(monkeypatch):
             pass
 
         async def get(self, url, *args, **kwargs):
-            if "cloudflare.com" in url:
+            from urllib.parse import urlparse
+            host = (urlparse(url).hostname or "").lower()
+            if host == "cloudflare.com" or host.endswith(".cloudflare.com"):
                 return DummyResponse(200, "ip=198.51.100.25\nloc=NL\n", url)
-            elif "youtube.com" in url:
+            elif host == "youtube.com" or host.endswith(".youtube.com"):
                 return DummyResponse(
                     200,
                     "Our systems have detected unusual traffic from your computer network. Please verify you are human.",

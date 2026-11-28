@@ -484,13 +484,15 @@ class CanaryPinger:
                 ttfb_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
                 status = resp.status_code
-                final_url = str(resp.url).lower()
+                parsed_final = urllib.parse.urlparse(str(resp.url))
+                final_host = (parsed_final.hostname or "").lower()
+                final_path = parsed_final.path.lower()
                 body_sample = resp.text[:2000].lower()
 
                 # Bot challenge / CAPTCHA detection
                 is_challenge = (
-                    "google.com/sorry" in final_url
-                    or "consent.youtube.com" in final_url
+                    ((final_host == "google.com" or final_host.endswith(".google.com")) and final_path.startswith("/sorry"))
+                    or final_host == "consent.youtube.com"
                     or "unusual traffic" in body_sample
                     or "verify you are human" in body_sample
                     or "recaptcha" in body_sample
