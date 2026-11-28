@@ -52,7 +52,7 @@ jobs:
         run: pip check
 
       - name: Run pytest suite
-        run: pytest -v
+        run: python -m pytest -v
 
   docker-build:
     name: Docker Container Integrity
