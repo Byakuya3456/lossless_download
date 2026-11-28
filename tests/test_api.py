@@ -119,8 +119,9 @@ def test_workspace_isolation_staging_directory(temp_workspace):
     assert not os.path.exists(staging)
 
 
-def test_robust_rmtree_locked_file_handling(tmp_path):
-    """Verify robust_rmtree cleanly detects locked files on Windows and returns False."""
+def test_robust_rmtree_locked_file_handling(tmp_path, monkeypatch):
+    """Verify robust_rmtree cleanly detects locked files/PermissionError and returns False."""
+    import shutil
     from core.workspace import robust_rmtree
 
     ws = tmp_path / ".tmp_locked_test"
@@ -130,14 +131,20 @@ def test_robust_rmtree_locked_file_handling(tmp_path):
 
     handle = open(locked_file, "r")
     try:
-        # While file handle is open, robust_rmtree must return False and not delete
+        if os.name != "nt":
+            # POSIX permits unlinking open files; simulate a PermissionError lock
+            def _raise_perm(*args, **kwargs):
+                raise PermissionError("Simulated lock")
+            monkeypatch.setattr(shutil, "rmtree", _raise_perm)
+
         res = robust_rmtree(ws, max_retries=2, base_delay=0.01)
         assert res is False
         assert ws.exists()
     finally:
+        monkeypatch.undo()
         handle.close()
 
-    # Once handle is released, robust_rmtree must succeed
+    # Once handle/lock is released, robust_rmtree must succeed
     res = robust_rmtree(ws)
     assert res is True
     assert not ws.exists()
