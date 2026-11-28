@@ -5,9 +5,10 @@ services:
     container_name: local-downloader
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./downloads:/app/downloads
       - ./settings.json:/app/settings.json
     environment:
       - PYTHONUNBUFFERED=1
+      - HOST=0.0.0.0

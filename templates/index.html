@@ -3,220 +3,491 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Local Audio Downloader</title>
+    <title>Local Studio // Media & Audio Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #0c0a09; color: #f8fafc; }
-        .glass { background: rgba(23, 23, 23, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
-        .progress-bar { transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
-        .animate-fade { animation: fadeIn 0.5s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        :root {
+            --bg-canvas: #0D0E11;
+            --bg-panel: #14161B;
+            --bg-elevated: #1A1D24;
+            --bg-well: #0A0B0E;
+            --border-hairline: #252830;
+            --border-bevel: #323742;
+            --signal-amber: #FF6B2C;
+            --signal-emerald: #10B981;
+            --signal-crimson: #EF4444;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-canvas);
+            color: #F3F4F6;
+            overscroll-behavior: none;
+        }
+
+        .font-display { font-family: 'Space Grotesk', sans-serif; }
+        .font-mono-tabular { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+        /* Hardware Faceplates & Recessed Wells */
+        .rack-panel {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-hairline);
+            box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .rack-elevated {
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-bevel);
+            box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .rack-well {
+            background-color: var(--bg-well);
+            border: 1px solid #1E2128;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+        }
+
+        .rack-well:focus-within {
+            border-color: var(--signal-amber);
+        }
+
+        .rack-select {
+            background-color: var(--bg-well);
+            border: 1px solid var(--border-hairline);
+            color: #F3F4F6;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        .rack-select:focus {
+            border-color: var(--signal-amber);
+            outline: none;
+        }
+
+        .progress-bar {
+            transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .animate-fade {
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Subtle custom scrollbars for telemetry racks */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0A0B0E; }
+        ::-webkit-scrollbar-thumb { background: #252830; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #323742; }
     </style>
 </head>
-<body class="min-h-screen p-4 sm:p-8">
-    <div class="max-w-4xl mx-auto space-y-8 animate-fade">
-        <!-- Header -->
-        <header class="text-center space-y-4 relative">
-            <div class="absolute right-0 top-0">
-                <button id="shutdownServer" class="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-xl text-sm font-bold flex items-center gap-2 transition-all">
-                    <i data-lucide="power" class="w-4 h-4"></i> Shutdown Server
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#FF6B2C] selection:text-[#0D0E11]">
+
+    <!-- ============================================================== -->
+    <!-- TOP HARDWARE CONSOLE UTILITY BAR                               -->
+    <!-- ============================================================== -->
+    <header class="sticky top-0 z-40 h-14 bg-[#0A0B0E] border-b border-[#252830] shadow-[inset_0_-1px_0_0_#000000]">
+        <div class="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+            <!-- Brand / Engine Identity -->
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#FF6B2C] shadow-[0_0_8px_rgba(255,107,44,0.7)] shrink-0"></span>
+                <div class="flex items-baseline gap-2 truncate">
+                    <span class="font-display font-bold text-sm sm:text-base tracking-tight text-[#F3F4F6] uppercase">Local Studio</span>
+                    <span class="hidden sm:inline font-mono-tabular text-[11px] text-[#8B92A5] tracking-wider">// MEDIA ENGINE</span>
+                </div>
+                <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#14161B] border border-[#252830] font-mono-tabular text-[10px] text-[#10B981] uppercase tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+                    LOCALHOST
+                </span>
+            </div>
+
+            <!-- Right Console Actions -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Media Library Trigger -->
+                <button id="libraryTriggerBtn" onclick="libraryUI.openModal()"
+                    class="h-8 px-3 bg-[#14161B] hover:bg-[#1A1D24] active:translate-y-px border border-[#252830] hover:border-[#323742] rounded text-xs font-medium text-[#F3F4F6] flex items-center gap-2 transition-all cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
+                    title="Open Media Library & Player">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                    <span class="font-mono-tabular text-xs">Library</span>
+                </button>
+
+                <!-- Proxy Pool Trigger -->
+                <button id="proxyManagerTriggerBtn" onclick="proxyUI.openModal()"
+                    class="h-8 px-3 bg-[#14161B] hover:bg-[#1A1D24] active:translate-y-px border border-[#252830] hover:border-[#323742] rounded text-xs font-medium text-[#F3F4F6] flex items-center gap-2 transition-all cursor-pointer shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
+                    title="Open Proxy Management Dashboard">
+                    <span class="relative flex h-2 w-2">
+                        <span id="proxyPulsePing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
+                        <span id="proxyPulseDot" class="relative inline-flex rounded-full h-2 w-2 bg-slate-500"></span>
+                    </span>
+                    <span id="proxyHeaderLabel" class="font-mono-tabular text-xs text-[#C4C8D4]">Direct Mode</span>
+                </button>
+
+                <!-- Shutdown Server -->
+                <button id="shutdownServer"
+                    class="h-8 px-3 bg-[#14161B] hover:bg-[#EF4444]/15 active:translate-y-px border border-[#252830] hover:border-[#EF4444]/50 rounded text-xs font-mono-tabular font-semibold text-[#8B92A5] hover:text-[#EF4444] flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Shutdown Server">
+                    <i data-lucide="power" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline uppercase text-[11px]">Power</span>
                 </button>
             </div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-sm font-medium border border-indigo-500/20">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                Local Network Edition
+        </div>
+    </header>
+
+    <!-- ============================================================== -->
+    <!-- MAIN 2-COLUMN WORKSTATION CONSOLE                              -->
+    <!-- ============================================================== -->
+    <main class="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-5 animate-fade">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- ========================================================== -->
+            <!-- LEFT COLUMN (7/12): CAPTURE DECK & PIPELINE CONTROLS       -->
+            <!-- ========================================================== -->
+            <div class="lg:col-span-7 space-y-5">
+                <section class="rack-panel rounded-lg p-5 space-y-5">
+                    <!-- Deck Header + Mode Switcher -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#252830]">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2 h-2 rounded-xs bg-[#FF6B2C] shadow-[0_0_6px_rgba(255,107,44,0.65)]"></span>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h1 class="font-display font-bold text-base sm:text-lg tracking-tight text-[#F3F4F6] uppercase">Capture Deck</h1>
+                                    <span class="font-mono-tabular text-[11px] text-[#8B92A5]">// MOD-01</span>
+                                </div>
+                                <p id="modeDescription" class="text-xs text-[#8B92A5]">
+                                    Extract pristine audio in MP3, FLAC, AAC, WAV with metadata &amp; 1:1 artwork.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Tactile Segmented Mode Switcher -->
+                        <div class="inline-flex p-1 rack-well rounded shrink-0" role="tablist">
+                            <button type="button" id="modeAudioBtn" onclick="setMediaType('audio')"
+                                class="px-3.5 py-1.5 rounded text-xs font-mono-tabular font-semibold transition-all flex items-center gap-1.5 bg-[#1A1D24] text-[#FF6B2C] border border-[#FF6B2C]/50 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] cursor-pointer">
+                                <i data-lucide="music" class="w-3.5 h-3.5"></i> Audio
+                            </button>
+                            <button type="button" id="modeVideoBtn" onclick="setMediaType('video')"
+                                class="px-3.5 py-1.5 rounded text-xs font-mono-tabular font-semibold transition-all flex items-center gap-1.5 text-[#8B92A5] hover:text-[#F3F4F6] border border-transparent cursor-pointer">
+                                <i data-lucide="video" class="w-3.5 h-3.5"></i> 4K Video
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="downloadForm" class="space-y-5">
+                        <!-- URL Input Well -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label for="url" class="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#8B92A5] flex items-center gap-1.5">
+                                    <i data-lucide="link" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                                    <span>Target Media / Playlist URI</span>
+                                </label>
+                                <span class="font-mono-tabular text-[10px] text-[#8B92A5] uppercase">YT // SPOTIFY // SOUNDCLOUD</span>
+                            </div>
+                            <div class="rack-well rounded p-1.5 flex items-center gap-2">
+                                <input type="url" id="url" required
+                                    placeholder="https://youtube.com/watch?v=... or playlist URL"
+                                    class="flex-1 min-w-0 h-10 px-3 bg-transparent text-[#F3F4F6] font-mono-tabular text-sm placeholder-[#484D5C] outline-none">
+                                <button type="button" id="inspectBtn" onclick="inspectCurrentUrl()"
+                                    class="h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#F3F4F6] border border-[#323742] rounded text-xs font-mono-tabular font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer">
+                                    <i id="inspectIcon" data-lucide="search" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                                    <span id="inspectBtnLabel">Inspect Tracks</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Audio Options Matrix -->
+                        <div id="audioOptionsGrid" class="p-4 bg-[#111318] border border-[#252830] rounded space-y-3">
+                            <div class="flex items-center justify-between border-b border-[#252830] pb-2">
+                                <span class="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#8B92A5] flex items-center gap-1.5">
+                                    <i data-lucide="sliders" class="w-3 h-3 text-[#FF6B2C]"></i> Audio Transcode Parameters
+                                </span>
+                                <span class="font-mono-tabular text-[10px] text-[#FF6B2C]">CH-BUS #01</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div class="space-y-1.5">
+                                    <label for="codec" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Codec</label>
+                                    <select id="codec" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <option value="mp3">MP3</option>
+                                        <option value="m4a">AAC (m4a)</option>
+                                        <option value="opus">Opus</option>
+                                        <option value="vorbis">Ogg Vorbis</option>
+                                        <option value="flac">FLAC</option>
+                                        <option value="alac">ALAC</option>
+                                        <option value="truehd">Dolby TrueHD</option>
+                                        <option value="dts">DTS</option>
+                                        <option value="wav">WAV (PCM)</option>
+                                        <option value="aiff">AIFF</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="bitrate" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Bitrate</label>
+                                    <select id="bitrate" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <!-- Populated by JavaScript -->
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="sample_rate" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Sample Rate</label>
+                                    <select id="sample_rate" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <option value="auto">Auto (Source)</option>
+                                        <option value="44100">44.1 kHz</option>
+                                        <option value="48000">48 kHz</option>
+                                        <option value="88200">88.2 kHz</option>
+                                        <option value="96000">96 kHz</option>
+                                        <option value="176400">176.4 kHz</option>
+                                        <option value="192000">192 kHz</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="sample_format" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Bit Depth</label>
+                                    <select id="sample_format" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <option value="auto">Auto (Source)</option>
+                                        <option value="s16">16-bit (s16)</option>
+                                        <option value="s24">24-bit (s24)</option>
+                                        <option value="s32">32-bit (s32)</option>
+                                        <option value="flt">Float32 (flt)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Video Options Matrix -->
+                        <div id="videoOptionsGrid" class="hidden p-4 bg-[#111318] border border-[#252830] rounded space-y-3">
+                            <div class="flex items-center justify-between border-b border-[#252830] pb-2">
+                                <span class="font-mono-tabular text-[10px] font-semibold uppercase tracking-wider text-[#8B92A5] flex items-center gap-1.5">
+                                    <i data-lucide="tv" class="w-3 h-3 text-[#FF6B2C]"></i> Video Mux &amp; Resolution Parameters
+                                </span>
+                                <span class="font-mono-tabular text-[10px] text-[#10B981]">4X TURBO ACTIVE</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="space-y-1.5">
+                                    <label for="video_quality" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Resolution</label>
+                                    <select id="video_quality" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <option value="best">Best Available (Original)</option>
+                                        <option value="2160p">4K Ultra HD (2160p)</option>
+                                        <option value="1440p">2K Quad HD (1440p)</option>
+                                        <option value="1080p" selected>Full HD (1080p)</option>
+                                        <option value="720p">HD (720p)</option>
+                                        <option value="480p">Standard (480p)</option>
+                                        <option value="360p">Low (360p)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="video_format" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Container</label>
+                                    <select id="video_format" class="rack-select w-full h-10 px-2.5 rounded">
+                                        <option value="mp4" selected>MP4 (Universal)</option>
+                                        <option value="mkv">MKV (Matroska)</option>
+                                        <option value="webm">WebM</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <span class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5] block">Fragment Pipeline</span>
+                                    <div class="h-10 px-3 rack-well rounded flex items-center justify-between font-mono-tabular text-[11px] text-[#10B981]">
+                                        <span>CONCURRENT</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-[#10B981]/10 border border-[#10B981]/30 text-[10px] font-bold">4X</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Primary Action Trigger (Signal Tangerine Keycap) -->
+                        <button type="submit" id="submitBtn"
+                            class="w-full h-12 px-5 bg-[#FF6B2C] hover:bg-[#ff7d45] active:translate-y-px text-[#0D0E11] font-display font-bold text-sm sm:text-base uppercase tracking-wide rounded flex items-center justify-between transition-all shadow-[inset_0_1px_0_0_#FFA37A] cursor-pointer">
+                            <span class="flex items-center gap-2.5">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>Initialize Pipeline // Start Download</span>
+                            </span>
+                            <span class="hidden sm:inline font-mono-tabular text-[11px] px-2 py-0.5 rounded bg-black/20 text-[#0D0E11] font-semibold">READY</span>
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Hardware Sub-Deck: Storage Target & Account / Cookie Vault -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Storage & Core Engine -->
+                    <section class="rack-panel rounded-lg p-4 space-y-4">
+                        <div class="flex items-center justify-between border-b border-[#252830] pb-2.5">
+                            <h3 class="font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#F3F4F6] flex items-center gap-2">
+                                <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-[#FF6B2C]"></i> Storage &amp; Engine
+                            </h3>
+                            <span id="engineVersionLabel" class="font-mono-tabular text-[10px] text-[#8B92A5]">yt-dlp Core</span>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="downloadPath" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5]">Destination Directory</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="downloadPath"
+                                    class="flex-1 min-w-0 h-9 px-3 rack-well rounded text-xs font-mono-tabular text-[#F3F4F6] focus:border-[#FF6B2C] outline-none">
+                                <button id="saveSettings"
+                                    class="h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px border border-[#323742] rounded font-mono-tabular text-xs font-semibold text-[#F3F4F6] transition-all cursor-pointer">
+                                    Save
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="button" id="updateEngineBtn" onclick="updateEngine()"
+                            class="w-full h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#C4C8D4] hover:text-[#F3F4F6] border border-[#252830] rounded font-mono-tabular text-[11px] font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer">
+                            <i id="updateEngineIcon" data-lucide="arrow-up-circle" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                            <span>Check &amp; Update yt-dlp Engine</span>
+                        </button>
+                    </section>
+
+                    <!-- Session & Cookie Vault -->
+                    <section class="rack-panel rounded-lg p-4 space-y-4">
+                        <div class="flex items-center justify-between border-b border-[#252830] pb-2.5 gap-2">
+                            <h3 class="font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#F3F4F6] flex items-center gap-2 shrink-0">
+                                <i data-lucide="key-round" class="w-3.5 h-3.5 text-[#FF6B2C]"></i> Session Vault
+                            </h3>
+                            <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                <span id="accountStatus" class="px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/30">Disconnected</span>
+                                <span id="sessionHealth" class="px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#1A1D24] text-[#8B92A5] border border-[#252830]">Session: Idle</span>
+                                <button id="proxyBadgeBtn" onclick="proxyUI.openModal()"
+                                    class="px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#1A1D24] text-[#C4C8D4] border border-[#252830] hover:border-[#FF6B2C]/50 transition-all flex items-center gap-1 cursor-pointer"
+                                    title="Manage Proxies">
+                                    <span id="proxyBadge">Proxies: 0</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="browserSelect" class="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8B92A5]">Browser Cookie Extraction</label>
+                            <div class="flex gap-2">
+                                <select id="browserSelect" class="rack-select flex-1 h-9 px-2.5 rounded">
+                                    <option value="chrome">Google Chrome</option>
+                                    <option value="edge">Microsoft Edge</option>
+                                    <option value="firefox">Mozilla Firefox</option>
+                                    <option value="brave">Brave Browser</option>
+                                    <option value="opera">Opera</option>
+                                </select>
+                                <button type="button" id="extractBrowserCookiesBtn" onclick="extractBrowserCookies()"
+                                    class="h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#FF6B2C] border border-[#FF6B2C]/40 rounded font-mono-tabular text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                                    <i id="extractCookieIcon" data-lucide="key" class="w-3.5 h-3.5"></i> Extract
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button id="linkAccount"
+                                class="flex-1 h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#C4C8D4] hover:text-[#F3F4F6] border border-[#252830] rounded font-mono-tabular text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Browser Login
+                            </button>
+                            <button id="refreshCookies"
+                                class="h-9 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#C4C8D4] hover:text-[#F3F4F6] border border-[#252830] rounded font-mono-tabular text-xs font-semibold transition-all cursor-pointer"
+                                title="Refresh session from profile">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </section>
+                </div>
             </div>
-            <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-                Audio Downloader
-            </h1>
-            <p class="text-lg text-slate-400 max-w-2xl mx-auto">
-                High-quality audio extraction for your personal library. No Docker, no fuss.
-            </p>
-        </header>
 
-        <!-- Main Card -->
-        <main class="glass rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-            <div class="absolute top-0 right-0 w-64 h-64 bg-indigo-600/10 blur-3xl -z-10 rounded-full"></div>
-            
-            <form id="downloadForm" class="space-y-6">
-                <div class="space-y-2">
-                    <label class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                        <i data-lucide="link" class="w-4 h-4"></i> Media URL
-                    </label>
-                    <input type="url" id="url" required placeholder="Paste YouTube, Spotify, or SoundCloud link..." 
-                        class="w-full h-14 px-6 rounded-xl bg-black/40 border border-white/10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all outline-none text-lg">
-                </div>
+            <!-- ========================================================== -->
+            <!-- RIGHT COLUMN (5/12): INGEST RACK / LIVE QUEUE TELEMETRY    -->
+            <!-- ========================================================== -->
+            <section id="queueSection" class="lg:col-span-5 rack-panel rounded-lg p-5 flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#252830]">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_6px_rgba(16,185,129,0.65)]"></span>
+                        <div>
+                            <h2 class="font-display font-bold text-base tracking-tight text-[#F3F4F6] uppercase">Ingest Rack</h2>
+                            <p class="font-mono-tabular text-[11px] text-[#8B92A5]">
+                                <span id="completedCount" class="text-[#10B981] font-bold">0</span> / <span id="totalCount">0</span> Completed
+                            </p>
+                        </div>
+                    </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div class="space-y-2">
-                        <label class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                            <i data-lucide="music" class="w-4 h-4"></i> Codec
-                        </label>
-                        <select id="codec" class="w-full h-12 px-3 text-sm rounded-xl bg-black/40 border border-white/10 outline-none focus:border-indigo-500 transition-all">
-                            <option value="mp3">MP3</option>
-                            <option value="m4a">AAC (m4a)</option>
-                            <option value="opus">Opus</option>
-                            <option value="vorbis">Ogg Vorbis</option>
-                            <option value="flac">FLAC</option>
-                            <option value="alac">ALAC</option>
-                            <option value="truehd">Dolby TrueHD</option>
-                            <option value="dts">DTS</option>
-                            <option value="wav">WAV (PCM)</option>
-                            <option value="aiff">AIFF</option>
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                            <i data-lucide="disc" class="w-4 h-4"></i> Bitrate
-                        </label>
-                        <select id="bitrate" class="w-full h-12 px-3 text-sm rounded-xl bg-black/40 border border-white/10 outline-none focus:border-indigo-500 transition-all">
-                            <!-- Populated by JavaScript -->
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                            <i data-lucide="activity" class="w-4 h-4"></i> Sample Rate
-                        </label>
-                        <select id="sample_rate" class="w-full h-12 px-3 text-sm rounded-xl bg-black/40 border border-white/10 outline-none focus:border-indigo-500 transition-all">
-                            <option value="auto">Auto (Source)</option>
-                            <option value="44100">44.1 kHz</option>
-                            <option value="48000">48 kHz</option>
-                            <option value="88200">88.2 kHz</option>
-                            <option value="96000">96 kHz</option>
-                            <option value="176400">176.4 kHz</option>
-                            <option value="192000">192 kHz</option>
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                            <i data-lucide="layers" class="w-4 h-4"></i> Bit Depth
-                        </label>
-                        <select id="sample_format" class="w-full h-12 px-3 text-sm rounded-xl bg-black/40 border border-white/10 outline-none focus:border-indigo-500 transition-all">
-                            <option value="auto">Auto (Source)</option>
-                            <option value="s16">16-bit (s16)</option>
-                            <option value="s24">24-bit (s24)</option>
-                            <option value="s32">32-bit (s32)</option>
-                            <option value="flt">Float32 (flt)</option>
-                        </select>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button onclick="api.cleanup()" title="Clear finished jobs"
+                            class="h-7 px-2 bg-[#1A1D24] hover:bg-[#252830] border border-[#252830] rounded font-mono-tabular text-[10px] font-semibold uppercase text-[#8B92A5] hover:text-[#F3F4F6] flex items-center gap-1 transition-colors cursor-pointer">
+                            <i data-lucide="trash" class="w-3 h-3"></i> Clean
+                        </button>
+                        <button onclick="api.pauseAll()" title="Pause all jobs"
+                            class="h-7 px-2 bg-[#1A1D24] hover:bg-[#F59E0B]/15 border border-[#252830] hover:border-[#F59E0B]/40 rounded font-mono-tabular text-[10px] font-semibold uppercase text-[#F59E0B] flex items-center gap-1 transition-colors cursor-pointer">
+                            <i data-lucide="pause-circle" class="w-3 h-3"></i> Pause
+                        </button>
+                        <button onclick="api.resumeAll()" title="Resume all jobs"
+                            class="h-7 px-2 bg-[#1A1D24] hover:bg-[#10B981]/15 border border-[#252830] hover:border-[#10B981]/40 rounded font-mono-tabular text-[10px] font-semibold uppercase text-[#10B981] flex items-center gap-1 transition-colors cursor-pointer">
+                            <i data-lucide="play-circle" class="w-3 h-3"></i> Resume
+                        </button>
+                        <button onclick="api.stopAll()" title="Stop all jobs"
+                            class="h-7 px-2 bg-[#1A1D24] hover:bg-[#EF4444]/15 border border-[#252830] hover:border-[#EF4444]/40 rounded font-mono-tabular text-[10px] font-semibold uppercase text-[#EF4444] flex items-center gap-1 transition-colors cursor-pointer">
+                            <i data-lucide="stop-circle" class="w-3 h-3"></i> Stop
+                        </button>
                     </div>
                 </div>
 
-                <button type="submit" id="submitBtn" class="w-full h-14 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] transition-all rounded-xl font-bold text-lg flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
-                    <span>Initialize Download</span>
-                    <i data-lucide="download" class="w-5 h-5"></i>
-                </button>
-            </form>
-        </main>
-
-        <!-- Settings & Account Section -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section class="glass rounded-2xl p-6 space-y-6">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-bold flex items-center gap-2">
-                        <i data-lucide="settings" class="w-5 h-5"></i> Settings
-                    </h3>
-                </div>
-                <div class="space-y-2">
-                    <label class="text-sm text-slate-400">Download Path</label>
-                    <div class="flex gap-2">
-                        <input type="text" id="downloadPath" class="flex-1 h-10 px-4 rounded-lg bg-black/40 border border-white/10 outline-none focus:border-indigo-500 text-sm">
-                        <button id="saveSettings" class="px-4 bg-white/5 hover:bg-white/10 rounded-lg text-sm font-medium transition-all">Save</button>
+                <!-- Standby Empty State -->
+                <div id="queueEmptyState" class="py-12 px-4 rack-well rounded flex flex-col items-center justify-center text-center space-y-2.5">
+                    <div class="w-10 h-10 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center text-[#8B92A5]">
+                        <i data-lucide="radio" class="w-5 h-5"></i>
                     </div>
-                </div>
-            </section>
-
-            <section class="glass rounded-2xl p-6 space-y-6">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-bold flex items-center gap-2">
-                        <i data-lucide="user-check" class="w-5 h-5 text-indigo-400"></i> YouTube Account
-                    </h3>
-                    <div class="flex flex-wrap gap-2">
-                        <span id="accountStatus" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-500/10 text-red-500 border border-red-500/20">Disconnected</span>
-                        <span id="sessionHealth" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20">Session: Idle</span>
-                        <span id="proxyBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-500 border border-purple-500/20">Proxies: 0</span>
-                    </div>
-                </div>
-                <div class="space-y-4">
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        Link your account to bypass "Please sign in" errors. A one-time manual login window will open.
+                    <p class="font-mono-tabular text-xs font-semibold uppercase tracking-wider text-[#C4C8D4]">Standby // Awaiting Media URI</p>
+                    <p class="text-[11px] text-[#8B92A5] max-w-xs">
+                        Queued downloads, live transfer speeds, and proxy circuit telemetry appear here in real time.
                     </p>
-                    <div class="flex gap-2">
-                        <button id="linkAccount" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2">
-                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Link Account
-                        </button>
-                        <button id="refreshCookies" class="px-3 py-2 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold transition-all border border-white/10" title="Refresh session from profile">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
+                </div>
+
+                <!-- Dynamic Job List -->
+                <div id="jobList" class="space-y-3 max-h-[600px] overflow-y-auto pr-0.5">
+                    <!-- Jobs injected by renderJobs() -->
                 </div>
             </section>
         </div>
-
-        <!-- Queue Section -->
-        <section id="queueSection" class="hidden mt-8">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4 sticky top-0 py-2 bg-slate-950/90 backdrop-blur-md z-10 border-b border-white/5 pb-4">
-                <div>
-                    <h3 class="text-xl font-bold flex items-center gap-2">
-                        <i data-lucide="list" class="w-5 h-5 text-indigo-400"></i> Active Queue
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-1 font-mono hover:text-white transition-colors"><span id="completedCount" class="text-indigo-400 font-bold text-sm">0</span> / <span id="totalCount">0</span> Tracks Completed</p>
-                </div>
-                <div class="flex gap-2">
-                    <button onclick="api.cleanup()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 rounded-lg transition-colors border border-blue-500/20"><i data-lucide="trash" class="w-4 h-4"></i> Clean List</button>
-                    <button onclick="api.pauseAll()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 rounded-lg transition-colors border border-amber-500/20"><i data-lucide="pause-circle" class="w-4 h-4"></i> Pause All</button>
-                    <button onclick="api.resumeAll()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-green-500/10 text-green-500 hover:bg-green-500/20 rounded-lg transition-colors border border-green-500/20"><i data-lucide="play-circle" class="w-4 h-4"></i> Resume All</button>
-                    <button onclick="api.stopAll()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-red-500/10 text-red-500 hover:bg-red-500/20 rounded-lg transition-colors border border-red-500/20"><i data-lucide="stop-circle" class="w-4 h-4"></i> Stop All</button>
-                </div>
-            </div>
-            <div id="jobList" class="space-y-3">
-                <!-- Jobs will be injected here -->
-            </div>
-        </section>
-
-        <!-- Features Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="glass p-4 rounded-2xl flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center text-green-400"><i data-lucide="shield" class="w-5 h-5"></i></div>
-                <div><h4 class="font-bold text-sm">Isolated Environments</h4><p class="text-xs text-slate-500">Virtual environment setup.</p></div>
-            </div>
-            <div class="glass p-4 rounded-2xl flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400"><i data-lucide="folder" class="w-5 h-5"></i></div>
-                <div><h4 class="font-bold text-sm">Custom Paths</h4><p class="text-xs text-slate-500">You choose where files go.</p></div>
-            </div>
-            <div class="glass p-4 rounded-2xl flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400"><i data-lucide="zap" class="w-5 h-5"></i></div>
-                <div><h4 class="font-bold text-sm">Fast Extraction</h4><p class="text-xs text-slate-500">Optimized yt-dlp handling.</p></div>
-            </div>
-        </div>
-    </div>
+    </main>
 
     <script>
         lucide.createIcons();
-        
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function showToast(message, type = 'info') {
             const toast = document.createElement('div');
             const colors = {
-                'success': 'bg-green-500/20 text-green-400 border-green-500/30',
-                'error': 'bg-red-500/20 text-red-400 border-red-500/30',
-                'info': 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
+                'success': 'bg-[#0B1E17] text-[#10B981] border-[#10B981]/40',
+                'error': 'bg-[#220B0E] text-[#EF4444] border-[#EF4444]/40',
+                'info': 'bg-[#14161B] text-[#F3F4F6] border-[#323742]'
             };
-            toast.className = `glass px-4 py-3 rounded-xl border font-semibold text-sm shadow-xl flex items-center gap-2 animate-fade pointer-events-auto ${colors[type]}`;
-            
+            toast.className = `px-3.5 py-2.5 rounded border font-mono-tabular text-xs font-medium shadow-2xl flex items-center gap-2 animate-fade pointer-events-auto ${colors[type] || colors.info}`;
+
             let icon = 'info';
-            if(type === 'success') icon = 'check-circle';
-            if(type === 'error') icon = 'alert-circle';
-            
-            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i> ${message}`;
+            if (type === 'success') icon = 'check-circle';
+            if (type === 'error') icon = 'alert-circle';
+
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-3.5 h-3.5 shrink-0"></i> <span>${escapeHtml(message)}</span>`;
             document.getElementById('toast-container').appendChild(toast);
             if (window.lucide) lucide.createIcons();
-            
+
             setTimeout(() => {
                 toast.style.opacity = '0';
-                toast.style.transform = 'translateY(10px)';
-                toast.style.transition = 'all 0.3s ease-out';
-                setTimeout(() => toast.remove(), 300);
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease-out';
+                setTimeout(() => toast.remove(), 250);
             }, 3000);
         }
 
@@ -235,14 +506,74 @@
             resumeAll: () => fetch(`/api/queue/resume`, { method: 'POST' }).then(r => r.json()),
             stopAll: () => fetch(`/api/queue/stop`, { method: 'POST' }).then(r => r.json()),
             cleanup: () => fetch(`/api/jobs/cleanup`, { method: 'POST' }).then(r => r.json()),
-            redownload: (id) => fetch(`/api/jobs/${id}/redownload`, { method: 'POST' }).then(r => r.json())
+            redownload: (id) => fetch(`/api/jobs/${id}/redownload`, { method: 'POST' }).then(r => r.json()),
+            inspect: (url) => fetch('/api/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }).then(r => r.json()),
+            library: {
+                list: (search = '') => fetch(`/api/library${search ? '?search=' + encodeURIComponent(search) : ''}`).then(r => r.json()),
+                delete: (videoId, deleteFile = false) => fetch(`/api/library/${encodeURIComponent(videoId)}?delete_file=${deleteFile}`, { method: 'DELETE' }).then(r => r.json()),
+                clear: (deleteFiles = false) => fetch(`/api/library?delete_files=${deleteFiles}`, { method: 'DELETE' }).then(async r => {
+                    const data = await r.json();
+                    if (!r.ok) {
+                        throw new Error(data.detail || data.message || `Failed with HTTP ${r.status}`);
+                    }
+                    return data;
+                })
+            },
+            extractCookies: (browser) => fetch('/api/cookies/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ browser }) }).then(r => r.json()),
+            updateEngine: () => fetch('/api/engine/update', { method: 'POST' }).then(r => r.json()),
+            proxies: {
+                list: () => fetch('/api/proxies').then(r => r.json()),
+                add: (proxiesList) => fetch('/api/proxies', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ proxies: proxiesList })
+                }).then(async r => {
+                    const data = await r.json();
+                    if (!r.ok) {
+                        throw new Error(data.detail || data.message || `Failed with HTTP ${r.status}`);
+                    }
+                    return data;
+                }),
+                delete: (proxyId) => fetch(`/api/proxies/${encodeURIComponent(proxyId)}`, {
+                    method: 'DELETE'
+                }).then(async r => {
+                    const data = await r.json();
+                    if (!r.ok) {
+                        throw new Error(data.detail || data.message || `Failed with HTTP ${r.status}`);
+                    }
+                    return data;
+                }),
+                test: (proxyId = null) => fetch('/api/proxies/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(proxyId ? { proxy_id: proxyId } : {})
+                }).then(async r => {
+                    const data = await r.json();
+                    if (!r.ok) {
+                        throw new Error(data.detail || data.message || `Failed with HTTP ${r.status}`);
+                    }
+                    return data;
+                }),
+                getConfig: () => fetch('/api/proxies/config').then(r => r.json()),
+                updateConfig: (config) => fetch('/api/proxies/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                }).then(async r => {
+                    const data = await r.json();
+                    if (!r.ok) {
+                        throw new Error(data.detail || data.message || `Failed with HTTP ${r.status}`);
+                    }
+                    return data;
+                })
+            }
         };
 
         document.getElementById('shutdownServer').addEventListener('click', async () => {
             if (confirm("Are you sure you want to stop the server? This will terminate all operations and clear memory.")) {
                 try {
                     await fetch('/api/shutdown', { method: 'POST' });
-                    document.body.innerHTML = '<div class="flex h-screen items-center justify-center text-center text-red-500 text-3xl font-bold p-8">Server is offline.<br/>Process and RAM have been cleared.<br/>You can now safely close this window.</div>';
+                    document.body.innerHTML = '<div class="flex h-screen items-center justify-center text-center font-mono-tabular text-[#EF4444] text-xl font-bold p-8">SERVER OFFLINE // PROCESS AND RAM CLEARED.<br/>YOU MAY SAFELY CLOSE THIS WINDOW.</div>';
                 } catch(e) {
                     console.error(e);
                 }
@@ -252,7 +583,6 @@
         // Load initial settings
         api.getSettings().then(s => document.getElementById('downloadPath').value = s.download_path);
 
-        
         // Load preferences
         const savedCodec = localStorage.getItem('pref_codec');
         if (savedCodec) document.getElementById('codec').value = savedCodec;
@@ -264,66 +594,54 @@
 
         const bitrateOptions = {
             'mp3': [
-                {val: '320k', text: '320 kbps (Highest quality)'},
-                {val: '192k', text: '192 kbps (Medium quality)'},
-                {val: '128k', text: '128 kbps (Standard/Radio quality)'}
+                {val: '320k', text: '320 kbps (Highest)'},
+                {val: '192k', text: '192 kbps (Medium)'},
+                {val: '128k', text: '128 kbps (Standard)'}
             ],
             'm4a': [
-                {val: '320k', text: '320 kbps (Max streaming quality)'},
-                {val: '256k', text: '256 kbps (Apple Music high quality)'},
-                {val: '128k', text: '128 kbps (Standard YouTube audio)'}
+                {val: '320k', text: '320 kbps (Max)'},
+                {val: '256k', text: '256 kbps (High)'},
+                {val: '128k', text: '128 kbps (Standard)'}
             ],
             'vorbis': [
-                {val: '320k', text: '320 kbps (Spotify Premium)'},
-                {val: '160k', text: '160 kbps (Spotify Standard)'},
-                {val: '96k', text: '96 kbps (Low data)'}
+                {val: '320k', text: '320 kbps (Premium)'},
+                {val: '160k', text: '160 kbps (Standard)'},
+                {val: '96k', text: '96 kbps (Low)'}
             ],
             'opus': [
                 {val: '160k', text: '160 kbps (Highest)'},
-                {val: '96k', text: '96 kbps (Standard streaming)'},
-                {val: '64k', text: '64 kbps (High-quality Discord/VoIP)'}
+                {val: '96k', text: '96 kbps (Standard)'},
+                {val: '64k', text: '64 kbps (Voice/Compact)'}
             ],
-            'flac': [
-                {val: 'best', text: 'Average ~850 kbps (Dynamic VBR)'}
-            ],
-            'alac': [
-                {val: 'best', text: 'Average ~850 kbps (Dynamic VBR)'}
-            ],
-            'truehd': [
-                {val: 'best', text: 'Average ~3500 kbps (Dynamic VBR)'}
-            ],
-            'dts': [
-                {val: 'best', text: 'Auto/Best'}
-            ],
-            'wav': [
-                {val: 'best', text: '1411 kbps / 4608 kbps (Fixed PCM)'}
-            ],
-            'aiff': [
-                {val: 'best', text: '1411 kbps / 4608 kbps (Fixed PCM)'}
-            ]
+            'flac': [{val: 'best', text: '~850 kbps (VBR)'}],
+            'alac': [{val: 'best', text: '~850 kbps (VBR)'}],
+            'truehd': [{val: 'best', text: '~3500 kbps (VBR)'}],
+            'dts': [{val: 'best', text: 'Auto / Best'}],
+            'wav': [{val: 'best', text: '1411 / 4608 kbps (PCM)'}],
+            'aiff': [{val: 'best', text: '1411 / 4608 kbps (PCM)'}]
         };
 
         function updateLosslessBitrate() {
             const codec = document.getElementById('codec').value;
             const lossless = ['flac', 'wav', 'aiff', 'alac', 'truehd', 'dts'];
             if (!lossless.includes(codec)) return;
-            
+
             const srVal = document.getElementById('sample_rate').value;
             const sfVal = document.getElementById('sample_format').value;
             const brSelect = document.getElementById('bitrate');
-            
+
             brSelect.innerHTML = '';
             const o = document.createElement('option');
             o.value = 'best';
-            
+
             if (srVal === 'auto' || sfVal === 'auto') {
-                o.innerText = 'Auto (Depends on Source)';
+                o.innerText = 'Auto (Source)';
             } else {
                 const sr = parseInt(srVal, 10);
                 let bd = 16;
                 if (sfVal === 's24') bd = 24;
                 if (sfVal === 's32' || sfVal === 'flt') bd = 32;
-                
+
                 const kbps = (sr * bd * 2) / 1000;
                 o.innerText = kbps.toLocaleString() + ' kbps';
             }
@@ -333,10 +651,10 @@
         document.getElementById('codec').addEventListener('change', (e) => {
             const codec = e.target.value;
             localStorage.setItem('pref_codec', codec);
-            
+
             const lossless = ['flac', 'wav', 'aiff', 'alac', 'truehd', 'dts'];
             const brSelect = document.getElementById('bitrate');
-            
+
             if (lossless.includes(codec)) {
                 brSelect.disabled = false;
                 brSelect.style.pointerEvents = 'none';
@@ -344,25 +662,23 @@
             } else {
                 brSelect.disabled = false;
                 brSelect.style.pointerEvents = 'auto';
-                
-                // Populate options
+
                 brSelect.innerHTML = '';
-                const opts = bitrateOptions[codec] || [{val: 'best', text: 'Auto/Best'}];
+                const opts = bitrateOptions[codec] || [{val: 'best', text: 'Auto / Best'}];
                 opts.forEach(opt => {
                     const o = document.createElement('option');
                     o.value = opt.val;
                     o.innerText = opt.text;
                     brSelect.appendChild(o);
                 });
-                
-                // Restore saved preference if it exists and is valid for this codec
+
                 const savedBitrate = localStorage.getItem('pref_bitrate');
                 if (savedBitrate && opts.some(o => o.val === savedBitrate)) {
                     brSelect.value = savedBitrate;
                 }
             }
         });
-        
+
         document.getElementById('bitrate').addEventListener('change', (e) => localStorage.setItem('pref_bitrate', e.target.value));
         document.getElementById('sample_rate').addEventListener('change', (e) => {
             localStorage.setItem('pref_sr', e.target.value);
@@ -373,45 +689,39 @@
             updateLosslessBitrate();
         });
 
-        // Initial trigger to disable bitrate if needed
         document.getElementById('codec').dispatchEvent(new Event('change'));
 
         document.getElementById('saveSettings').onclick = async () => {
             const path = document.getElementById('downloadPath').value;
             const res = await api.saveSettings(path);
-            if (res.status === 'success') showToast('Settings saved!');
+            if (res.status === 'success') showToast('Settings saved!', 'success');
             else showToast('Error: ' + res.detail, 'error');
         };
 
         const updateStatus = async () => {
             const status = await api.getStatus();
-            
-            // Account Link Badge
+
             const badge = document.getElementById('accountStatus');
             if (status.linked) {
-                badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-green-500/10 text-green-500 border border-green-500/20';
+                badge.className = 'px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30';
                 badge.innerText = 'Linked';
             } else {
-                badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-500/10 text-red-500 border border-red-500/20';
+                badge.className = 'px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/30';
                 badge.innerText = 'Disconnected';
             }
 
-            // Session Health Badge
             const sessionBadge = document.getElementById('sessionHealth');
             if (status.last_refresh > 0) {
                 const minsAgo = Math.floor((Date.now() / 1000 - status.last_refresh) / 60);
-                sessionBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-green-500/10 text-green-500 border border-green-500/20';
-                sessionBadge.innerText = `Session: Active (${minsAgo}m ago)`;
+                sessionBadge.className = 'px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30';
+                sessionBadge.innerText = `Session: Active (${minsAgo}m)`;
             } else {
+                sessionBadge.className = 'px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-bold uppercase bg-[#1A1D24] text-[#8B92A5] border border-[#252830]';
                 sessionBadge.innerText = 'Session: Idle';
             }
 
-            // Proxy Badge
             const proxyBadge = document.getElementById('proxyBadge');
             proxyBadge.innerText = `Proxies: ${status.proxy_count}`;
-            if (status.proxy_count > 0) {
-                proxyBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-500 border border-purple-500/20';
-            }
         };
 
         updateStatus();
@@ -419,8 +729,7 @@
         document.getElementById('linkAccount').onclick = async () => {
             const res = await api.linkAccount();
             if (res.status === 'success') {
-                showToast('A browser window will open. Please log into YouTube/YouTube Music and then close the window when you are done.');
-                // Poll for status update
+                showToast('Browser window opening. Sign into YouTube and close when done.');
                 const poll = setInterval(async () => {
                     const status = await api.getStatus();
                     if (status.linked) {
@@ -435,15 +744,15 @@
             const btn = document.getElementById('refreshCookies');
             const originalHtml = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Fetching...';
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>';
             lucide.createIcons();
-            
+
             try {
                 const res = await api.refreshCookies();
-                if (res.status === 'success') showToast('Cookies refreshed successfully! Try your download again.');
+                if (res.status === 'success') showToast('Cookies refreshed successfully!', 'success');
                 else showToast('Failed to fetch cookies: ' + res.message, 'error');
             } catch (e) {
-                showToast('Error connecting to server.');
+                showToast('Error connecting to server.', 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
@@ -451,98 +760,1453 @@
             }
         };
 
+        // ==============================================================
+        // MEDIA TYPE SWITCHER & FORM CONTROLS
+        // ==============================================================
+        let currentMediaType = 'audio';
+        let inspectedTrackSelection = null;
+
+        function setMediaType(type) {
+            currentMediaType = type;
+            const audioBtn = document.getElementById('modeAudioBtn');
+            const videoBtn = document.getElementById('modeVideoBtn');
+            const audioGrid = document.getElementById('audioOptionsGrid');
+            const videoGrid = document.getElementById('videoOptionsGrid');
+            const desc = document.getElementById('modeDescription');
+
+            const activeCls = 'px-3.5 py-1.5 rounded text-xs font-mono-tabular font-semibold transition-all flex items-center gap-1.5 bg-[#1A1D24] text-[#FF6B2C] border border-[#FF6B2C]/50 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] cursor-pointer';
+            const idleCls = 'px-3.5 py-1.5 rounded text-xs font-mono-tabular font-semibold transition-all flex items-center gap-1.5 text-[#8B92A5] hover:text-[#F3F4F6] border border-transparent cursor-pointer';
+
+            if (type === 'video') {
+                videoBtn.className = activeCls;
+                audioBtn.className = idleCls;
+                audioGrid.classList.add('hidden');
+                videoGrid.classList.remove('hidden');
+                desc.innerText = 'Download high-definition video up to 4K Ultra HD in MP4, MKV or WebM.';
+            } else {
+                audioBtn.className = activeCls;
+                videoBtn.className = idleCls;
+                videoGrid.classList.add('hidden');
+                audioGrid.classList.remove('hidden');
+                desc.innerText = 'Extract pristine audio in MP3, FLAC, AAC, WAV with metadata & 1:1 artwork.';
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        async function inspectCurrentUrl() {
+            const urlInput = document.getElementById('url');
+            const url = urlInput.value.trim();
+            if (!url) {
+                showToast('Please enter a URL first to inspect.', 'info');
+                urlInput.focus();
+                return;
+            }
+
+            const btn = document.getElementById('inspectBtn');
+            const defaultBtnHtml = '<i id="inspectIcon" data-lucide="search" class="w-3.5 h-3.5 text-[#FF6B2C]"></i><span id="inspectBtnLabel">Inspect Tracks</span>';
+
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 text-[#FF6B2C] animate-spin"></i><span>Inspecting...</span>';
+            if (window.lucide) lucide.createIcons();
+
+            try {
+                const res = await api.inspect(url);
+                if (res.status === 'success') {
+                    if (res.is_playlist) {
+                        inspectorUI.open(res);
+                    } else {
+                        showToast(`Found: ${res.title} (${res.channel || 'Ready'})`, 'success');
+                    }
+                } else {
+                    showToast('Inspection failed: ' + res.message, 'error');
+                }
+            } catch (e) {
+                showToast('Failed to inspect URL: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = defaultBtnHtml;
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+
+        async function updateEngine() {
+            const btn = document.getElementById('updateEngineBtn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-[#FF6B2C]"></i> <span>Updating yt-dlp...</span>';
+            lucide.createIcons();
+
+            try {
+                const res = await api.updateEngine();
+                if (res.status === 'success') {
+                    showToast(res.message, 'success');
+                    document.getElementById('engineVersionLabel').innerText = `yt-dlp v${res.current_version}`;
+                } else {
+                    showToast(res.message || 'Update failed', 'error');
+                }
+            } catch (err) {
+                showToast('Error updating engine: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                lucide.createIcons();
+            }
+        }
+
+        async function extractBrowserCookies() {
+            const browser = document.getElementById('browserSelect').value;
+            const btn = document.getElementById('extractBrowserCookiesBtn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Extracting...';
+            lucide.createIcons();
+
+            try {
+                const res = await api.extractCookies(browser);
+                if (res.status === 'success') {
+                    showToast(res.message, 'success');
+                    updateStatus();
+                } else {
+                    showToast(res.message || 'Failed to extract cookies', 'error');
+                }
+            } catch (err) {
+                showToast('Error connecting to server', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+                lucide.createIcons();
+            }
+        }
+
         document.getElementById('downloadForm').onsubmit = async (e) => {
             e.preventDefault();
             const btn = document.getElementById('submitBtn');
             btn.disabled = true;
-            btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Initializing...';
+            btn.innerHTML = '<span class="flex items-center gap-2"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> <span>INITIALIZING...</span></span>';
             lucide.createIcons();
 
             const data = {
                 url: document.getElementById('url').value,
+                media_type: currentMediaType,
                 codec: document.getElementById('codec').value,
                 bitrate: document.getElementById('bitrate').value,
                 sample_rate: document.getElementById('sample_rate').value,
                 sample_format: document.getElementById('sample_format').value,
+                video_quality: document.getElementById('video_quality').value,
+                video_format: document.getElementById('video_format').value,
                 embed_thumbnail: true,
-                embed_metadata: true
+                embed_metadata: true,
+                selected_ids: inspectedTrackSelection
             };
 
-            await api.start(data);
-            document.getElementById('url').value = '';
-            btn.disabled = false;
-            btn.innerHTML = '<span>Initialize Download</span><i data-lucide="download" class="w-5 h-5"></i>';
-            document.getElementById('queueSection').classList.remove('hidden');
-            lucide.createIcons();
+            try {
+                const res = await api.start(data);
+                if (res.status === 'success') {
+                    showToast('Download task started!', 'success');
+                    document.getElementById('url').value = '';
+                    inspectedTrackSelection = null;
+                } else {
+                    showToast(res.message || 'Error starting download', 'error');
+                }
+            } catch (err) {
+                showToast('Failed to connect to server', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span class="flex items-center gap-2.5"><i data-lucide="download" class="w-4 h-4"></i><span>Initialize Pipeline // Start Download</span></span><span class="hidden sm:inline font-mono-tabular text-[11px] px-2 py-0.5 rounded bg-black/20 text-[#0D0E11] font-semibold">READY</span>';
+                lucide.createIcons();
+            }
         };
 
-        // WebSocket connection
-        let ws;
+        // ==============================================================
+        // PROXY UI CONTROLLER MODULE
+        // ==============================================================
+        const proxyUI = {
+            proxies: [],
+            summary: {
+                total_count: 0,
+                healthy_count: 0,
+                degraded_count: 0,
+                open_count: 0,
+                active_leases_count: 0,
+                allow_direct_fallback: true,
+                rotation_strategy: "track_sticky"
+            },
+            cooldownInterval: null,
+            isTestingAll: false,
+            testingIds: new Set(),
+
+            init() {
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        const addM = document.getElementById('addProxyModal');
+                        const mainM = document.getElementById('proxyModal');
+                        if (addM && !addM.classList.contains('hidden')) {
+                            this.closeAddModal();
+                        } else if (mainM && !mainM.classList.contains('hidden')) {
+                            this.closeModal();
+                        }
+                    }
+                });
+                this.fetchProxies(false);
+            },
+
+            openModal() {
+                const modal = document.getElementById('proxyModal');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                }
+                this.fetchProxies(false);
+                this.startCooldownTicker();
+                if (window.lucide) lucide.createIcons();
+            },
+
+            closeModal() {
+                const modal = document.getElementById('proxyModal');
+                if (modal) {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+                this.stopCooldownTicker();
+            },
+
+            openAddModal() {
+                const modal = document.getElementById('addProxyModal');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                }
+                const inp = document.getElementById('proxyImportInput');
+                if (inp) {
+                    inp.value = '';
+                    setTimeout(() => inp.focus(), 60);
+                }
+                const cnt = document.getElementById('detectedProxyCount');
+                if (cnt) cnt.innerText = '0 valid entries detected';
+                const fb = document.getElementById('importFeedback');
+                if (fb) fb.classList.add('hidden');
+                if (window.lucide) lucide.createIcons();
+            },
+
+            closeAddModal() {
+                const modal = document.getElementById('addProxyModal');
+                if (modal) {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+            },
+
+            startCooldownTicker() {
+                this.stopCooldownTicker();
+                this.cooldownInterval = setInterval(() => {
+                    let hasOpen = false;
+                    this.proxies.forEach(p => {
+                        if (p.circuit_state === 'open' && p.cooldown_remaining_seconds > 0) {
+                            p.cooldown_remaining_seconds = Math.max(0, p.cooldown_remaining_seconds - 1);
+                            hasOpen = true;
+                            const badge = document.getElementById(`cooldown-timer-${p.proxy_id}`);
+                            if (badge) {
+                                badge.innerText = `Probe in ${p.cooldown_remaining_seconds}s`;
+                            }
+                        }
+                    });
+                    if (hasOpen && window.lucide) {
+                        if (this.proxies.some(p => p.circuit_state === 'open' && p.cooldown_remaining_seconds === 0)) {
+                            this.fetchProxies(false);
+                        }
+                    }
+                }, 1000);
+            },
+
+            stopCooldownTicker() {
+                if (this.cooldownInterval) {
+                    clearInterval(this.cooldownInterval);
+                    this.cooldownInterval = null;
+                }
+            },
+
+            async fetchProxies(showToastOnDone = false) {
+                try {
+                    const data = await api.proxies.list();
+                    this.updateState(data);
+                    if (showToastOnDone) {
+                        showToast(`Proxy list updated (${this.proxies.length} total)`, 'info');
+                    }
+                } catch (err) {
+                    console.error('Failed to fetch proxies:', err);
+                    const loading = document.getElementById('proxyListLoading');
+                    if (loading) loading.classList.add('hidden');
+                    const empty = document.getElementById('proxyListEmpty');
+                    if (empty && this.proxies.length === 0) {
+                        empty.classList.remove('hidden');
+                    }
+                }
+            },
+
+            updateState(data) {
+                if (!data) return;
+                this.proxies = data.proxies || [];
+                if (data.summary) {
+                    this.summary = { ...this.summary, ...data.summary };
+                } else {
+                    this.summary.total_count = this.proxies.length;
+                    this.summary.healthy_count = this.proxies.filter(p => p.circuit_state === 'closed').length;
+                    this.summary.degraded_count = this.proxies.filter(p => p.circuit_state === 'degraded').length;
+                    this.summary.open_count = this.proxies.filter(p => p.circuit_state === 'open').length;
+                }
+
+                this.render();
+            },
+
+            render() {
+                this.renderHeaderBadge();
+                this.renderSummaryBar();
+                this.renderControls();
+                this.renderProxyList();
+            },
+
+            renderHeaderBadge() {
+                const total_count = this.summary.total_count || 0;
+                const healthy_count = this.summary.healthy_count || 0;
+                const degraded_count = this.summary.degraded_count || 0;
+                const open_count = this.summary.open_count || 0;
+
+                const ping = document.getElementById('proxyPulsePing');
+                const dot = document.getElementById('proxyPulseDot');
+                const label = document.getElementById('proxyHeaderLabel');
+                const livePill = document.getElementById('poolLivePill');
+                const accountBadge = document.getElementById('proxyBadge');
+
+                if (accountBadge) accountBadge.innerText = `Proxies: ${total_count}`;
+                if (!ping || !dot || !label) return;
+
+                if (total_count === 0) {
+                    ping.className = 'hidden';
+                    dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-[#8B92A5]';
+                    label.innerText = 'Direct Mode';
+                    if (livePill) {
+                        livePill.className = 'text-[10px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#1A1D24] text-[#C4C8D4] border border-[#252830] uppercase';
+                        livePill.innerText = 'Direct Mode';
+                    }
+                } else if (healthy_count > 0) {
+                    ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75';
+                    dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-[#10B981] shadow-[0_0_6px_#10B981]';
+                    label.innerText = `Proxies: ${healthy_count}/${total_count}`;
+                    if (livePill) {
+                        livePill.className = 'text-[10px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30 uppercase';
+                        livePill.innerText = 'Pool Operational';
+                    }
+                } else if (degraded_count > 0) {
+                    ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F59E0B] opacity-75';
+                    dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-[#F59E0B]';
+                    label.innerText = `Proxies: ${degraded_count} Degraded`;
+                    if (livePill) {
+                        livePill.className = 'text-[10px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#1F140E] text-[#F59E0B] border border-[#F59E0B]/30 uppercase';
+                        livePill.innerText = 'Pool Degraded';
+                    }
+                } else if (open_count > 0) {
+                    ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-[#EF4444] opacity-75';
+                    dot.className = 'relative inline-flex rounded-full h-2 w-2 bg-[#EF4444]';
+                    label.innerText = `Proxies: Quarantined`;
+                    if (livePill) {
+                        livePill.className = 'text-[10px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#220B0E] text-[#EF4444] border border-[#EF4444]/30 uppercase';
+                        livePill.innerText = 'All Quarantined';
+                    }
+                }
+            },
+
+            renderSummaryBar() {
+                const totalEl = document.getElementById('statTotalCount');
+                if (!totalEl) return;
+
+                totalEl.innerText = this.summary.total_count || 0;
+                document.getElementById('statHealthyCount').innerText = this.summary.healthy_count || 0;
+                document.getElementById('statDegradedCount').innerText = this.summary.degraded_count || 0;
+                document.getElementById('statQuarantinedCount').innerText = this.summary.open_count || 0;
+                document.getElementById('statActiveLeases').innerText = `${this.summary.active_leases_count || 0} active lease(s)`;
+
+                const healthyProxies = this.proxies.filter(p => p.circuit_state === 'closed' && p.latency_ms > 0);
+                if (healthyProxies.length > 0) {
+                    const avg = Math.round(healthyProxies.reduce((acc, p) => acc + p.latency_ms, 0) / healthyProxies.length);
+                    document.getElementById('statAvgLatency').innerText = `Avg: ${avg} ms`;
+                } else {
+                    document.getElementById('statAvgLatency').innerText = 'Avg: -- ms';
+                }
+
+                const fallbackPill = document.getElementById('statFallbackPill');
+                if (fallbackPill) {
+                    if (this.summary.allow_direct_fallback) {
+                        fallbackPill.innerHTML = `<span class="px-2 py-0.5 rounded font-mono-tabular text-[11px] bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30">Permitted</span>`;
+                    } else {
+                        fallbackPill.innerHTML = `<span class="px-2 py-0.5 rounded font-mono-tabular text-[11px] bg-[#220B0E] text-[#EF4444] border border-[#EF4444]/30">Strict (No Leaks)</span>`;
+                    }
+                }
+            },
+
+            renderControls() {
+                const toggle = document.getElementById('directFallbackToggle');
+                if (toggle) toggle.checked = !!this.summary.allow_direct_fallback;
+
+                const strat = document.getElementById('proxyRotationStrategy');
+                if (strat && this.summary.rotation_strategy) strat.value = this.summary.rotation_strategy;
+            },
+
+            renderProxyList() {
+                const loading = document.getElementById('proxyListLoading');
+                const empty = document.getElementById('proxyListEmpty');
+                const container = document.getElementById('proxyTableBody');
+                if (!container) return;
+
+                if (loading) loading.classList.add('hidden');
+
+                if (this.proxies.length === 0) {
+                    if (empty) empty.classList.remove('hidden');
+                    container.innerHTML = '';
+                    return;
+                }
+
+                if (empty) empty.classList.add('hidden');
+
+                container.innerHTML = this.proxies.map(p => {
+                    const isTesting = this.testingIds.has(p.proxy_id);
+                    const latencyMs = p.latency_ms > 0 ? Math.round(p.latency_ms) : '--';
+
+                    let protoBadge = `<span class="px-2 py-0.5 rounded font-mono-tabular text-[10px] uppercase font-bold bg-[#1A1D24] text-[#C4C8D4] border border-[#252830]">${p.protocol || 'HTTP'}</span>`;
+                    if ((p.protocol || '').includes('socks')) {
+                        protoBadge = `<span class="px-2 py-0.5 rounded font-mono-tabular text-[10px] uppercase font-bold bg-[#1A1D24] text-[#3B82F6] border border-[#3B82F6]/30">${p.protocol}</span>`;
+                    } else if (p.proxy_type === 'rotating_gateway' || (p.host || '').includes('proxy') || (p.display_url || '').includes('session')) {
+                        protoBadge = `<span class="px-2 py-0.5 rounded font-mono-tabular text-[10px] uppercase font-bold bg-[#1F140E] text-[#FF6B2C] border border-[#FF6B2C]/30 flex items-center gap-1"><i data-lucide="rotate-cw" class="w-2.5 h-2.5"></i> Gateway</span>`;
+                    }
+
+                    let stateBadge = '';
+                    const state = (p.circuit_state || 'closed').toLowerCase();
+                    if (state === 'closed') {
+                        stateBadge = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono-tabular font-semibold bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30">
+                                <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+                                <span>Healthy</span>
+                                <span class="text-[#10B981]/80 font-normal">| ${latencyMs}ms</span>
+                            </span>
+                        `;
+                    } else if (state === 'degraded') {
+                        stateBadge = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono-tabular font-semibold bg-[#1F140E] text-[#F59E0B] border border-[#F59E0B]/30">
+                                <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+                                <span>Degraded</span>
+                                <span class="text-[#F59E0B]/80 font-normal">| ${latencyMs}ms</span>
+                            </span>
+                        `;
+                    } else if (state === 'open') {
+                        const cooldown = p.cooldown_remaining_seconds || 0;
+                        stateBadge = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono-tabular font-semibold bg-[#220B0E] text-[#EF4444] border border-[#EF4444]/30">
+                                <span class="w-2 h-2 rounded-full bg-[#EF4444]"></span>
+                                <span>Quarantined</span>
+                                <span id="cooldown-timer-${p.proxy_id}" class="text-[#EF4444]/80 font-normal">| ${cooldown}s</span>
+                            </span>
+                        `;
+                    } else if (state === 'half_open') {
+                        stateBadge = `
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono-tabular font-semibold bg-[#1A1D24] text-[#3B82F6] border border-[#3B82F6]/30">
+                                <span class="w-2 h-2 rounded-full bg-[#3B82F6] animate-ping"></span>
+                                <span>Probing...</span>
+                            </span>
+                        `;
+                    }
+
+                    const successRatePct = p.success_rate != null ? Math.round(p.success_rate) : 100;
+
+                    return `
+                        <div class="p-3.5 rounded bg-[#0A0B0E] border border-[#252830] hover:border-[#323742] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="mt-0.5">${protoBadge}</div>
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-mono-tabular text-xs font-bold text-[#F3F4F6] truncate max-w-xs sm:max-w-md" title="${escapeHtml(p.display_url)}">${escapeHtml(p.display_url)}</span>
+                                        ${p.egress_ip ? `<span class="px-2 py-0.5 rounded font-mono-tabular text-[10px] text-[#C4C8D4] bg-[#14161B] border border-[#252830]" title="Exit IP (Cloudflare Trace)">Exit: ${escapeHtml(p.egress_ip)}</span>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-3 text-[11px] text-[#8B92A5] font-mono-tabular">
+                                        <span>ID: ${escapeHtml(p.proxy_id)}</span>
+                                        <span>•</span>
+                                        <span>Success: ${successRatePct}%</span>
+                                        ${p.fail_streak > 0 ? `<span class="text-[#EF4444]">• Streak: ${p.fail_streak} fails</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#252830]">
+                                <div>${stateBadge}</div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="proxyUI.testSingleProxy('${p.proxy_id}', this)"
+                                        ${isTesting ? 'disabled' : ''}
+                                        class="p-2 rounded bg-[#14161B] hover:bg-[#1A1D24] text-[#C4C8D4] hover:text-[#FF6B2C] transition-all cursor-pointer border border-[#252830] disabled:opacity-50"
+                                        title="Run Canary Ping">
+                                        <i data-lucide="${isTesting ? 'loader-2' : 'activity'}" class="w-4 h-4 ${isTesting ? 'animate-spin text-[#FF6B2C]' : ''}"></i>
+                                    </button>
+                                    <button onclick="proxyUI.deleteProxy('${p.proxy_id}', '${p.display_url}')"
+                                        class="p-2 rounded bg-[#14161B] hover:bg-[#EF4444]/15 text-[#8B92A5] hover:text-[#EF4444] transition-all cursor-pointer border border-[#252830]"
+                                        title="Delete Proxy">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                if (window.lucide) lucide.createIcons();
+            },
+
+            async triggerTestAll() {
+                if (this.isTestingAll) return;
+                this.isTestingAll = true;
+
+                const btn = document.getElementById('testAllCanaryBtn');
+                const icon = document.getElementById('testAllIcon');
+                const label = document.getElementById('testAllLabel');
+
+                if (btn) btn.disabled = true;
+                if (icon) icon.classList.add('animate-spin');
+                if (label) label.innerText = 'Testing Canary...';
+
+                try {
+                    const res = await api.proxies.test();
+                    showToast(`Canary test finished: ${res.healthy_count || 0} healthy / ${res.tested_count || this.proxies.length} tested`, 'success');
+                    await this.fetchProxies(false);
+                } catch (err) {
+                    showToast('Canary check failed to execute.', 'error');
+                } finally {
+                    this.isTestingAll = false;
+                    if (btn) btn.disabled = false;
+                    if (icon) icon.classList.remove('animate-spin');
+                    if (label) label.innerText = 'Test All Canary';
+                    if (window.lucide) lucide.createIcons();
+                }
+            },
+
+            async testSingleProxy(proxyId, btnEl) {
+                if (this.testingIds.has(proxyId)) return;
+                this.testingIds.add(proxyId);
+                this.renderProxyList();
+
+                try {
+                    const res = await api.proxies.test(proxyId);
+                    const item = (res.results && res.results[0]) ? res.results[0] : res;
+                    if (res.status === 'success' && (item.success || item.circuit_state === 'closed')) {
+                        showToast(`Proxy ${proxyId} Canary passed (${item.latency_ms ? Math.round(item.latency_ms) : '--'} ms)`, 'success');
+                    } else {
+                        showToast(`Proxy ${proxyId} Canary failed: ${item.error || item.circuit_state || 'quarantined'}`, 'error');
+                    }
+                    await this.fetchProxies(false);
+                } catch (err) {
+                    showToast(`Error testing proxy ${proxyId}`, 'error');
+                } finally {
+                    this.testingIds.delete(proxyId);
+                    this.renderProxyList();
+                }
+            },
+
+            async deleteProxy(proxyId, displayUrl) {
+                if (!confirm(`Delete proxy "${displayUrl}" from pool and configuration?`)) return;
+
+                try {
+                    const res = await api.proxies.delete(proxyId);
+                    if (res.status === 'success' || res.remaining_count != null) {
+                        showToast(`Proxy ${displayUrl} removed`, 'info');
+                        await this.fetchProxies(false);
+                    } else {
+                        showToast('Failed to delete proxy: ' + (res.message || 'Unknown error'), 'error');
+                    }
+                } catch (err) {
+                    showToast('Error communicating with server', 'error');
+                }
+            },
+
+            handleImportInput(text) {
+                const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
+                const countEl = document.getElementById('detectedProxyCount');
+                if (countEl) countEl.innerText = `${lines.length} valid entries detected`;
+            },
+
+            async submitImport(andTest = true) {
+                const text = document.getElementById('proxyImportInput').value;
+                const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
+
+                if (lines.length === 0) {
+                    this.showImportFeedback('Please enter at least one valid proxy endpoint.', 'error');
+                    return;
+                }
+
+                const btn = andTest ? document.getElementById('importAndTestBtn') : document.getElementById('importOnlyBtn');
+                const originalText = btn ? btn.innerHTML : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Importing...`;
+                }
+                if (window.lucide) lucide.createIcons();
+
+                try {
+                    const res = await api.proxies.add(lines);
+                    const importedCount = res.added_count != null ? res.added_count : lines.length;
+
+                    if (andTest) {
+                        if (btn) btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Running Canary...`;
+                        await api.proxies.test();
+                    }
+
+                    showToast(`Successfully imported ${importedCount} proxy endpoints!`, 'success');
+                    this.closeAddModal();
+                    await this.fetchProxies(false);
+                } catch (err) {
+                    this.showImportFeedback('Import error: ' + (err.message || 'Server rejected format'), 'error');
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalText;
+                    }
+                    if (window.lucide) lucide.createIcons();
+                }
+            },
+
+            showImportFeedback(msg, type = 'info') {
+                const fb = document.getElementById('importFeedback');
+                if (!fb) return;
+                fb.className = `p-3 rounded text-xs font-mono-tabular font-medium ${type === 'error' ? 'bg-[#220B0E] text-[#EF4444] border border-[#EF4444]/30' : 'bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30'}`;
+                fb.innerText = msg;
+                fb.classList.remove('hidden');
+            },
+
+            async handleFallbackToggle(checked) {
+                try {
+                    await api.proxies.updateConfig({ allow_direct_fallback: checked });
+                    this.summary.allow_direct_fallback = checked;
+                    this.showSavedIndicator();
+                    this.renderSummaryBar();
+                } catch (err) {
+                    showToast('Failed to update fallback setting', 'error');
+                }
+            },
+
+            async handleStrategyChange(val) {
+                try {
+                    await api.proxies.updateConfig({ rotation_strategy: val });
+                    this.summary.rotation_strategy = val;
+                    this.showSavedIndicator();
+                } catch (err) {
+                    showToast('Failed to update rotation strategy', 'error');
+                }
+            },
+
+            showSavedIndicator() {
+                const ind = document.getElementById('settingsSaveIndicator');
+                if (!ind) return;
+                ind.classList.remove('hidden');
+                ind.classList.add('inline-flex');
+                setTimeout(() => {
+                    ind.classList.add('hidden');
+                    ind.classList.remove('inline-flex');
+                }, 2000);
+            },
+
+            getProxy(proxyId) {
+                return this.proxies.find(p => p.proxy_id === proxyId);
+            }
+        };
+
+        proxyUI.init();
+
+        // ==============================================================
+        // RESILIENT REAL-TIME WEBSOCKET TELEMETRY CLIENT
+        // ==============================================================
+        let ws = null;
+        let wsReconnectAttempts = 0;
+        let wsReconnectTimeout = null;
+
         function connectWebSocket() {
-            ws = new WebSocket(`ws://${window.location.host}/ws/jobs`);
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                if (data.type === 'jobs_update') {
-                    renderJobs(data.jobs);
+            if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
+                return;
+            }
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/jobs`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                wsReconnectAttempts = 0;
+                if (wsReconnectTimeout) {
+                    clearTimeout(wsReconnectTimeout);
+                    wsReconnectTimeout = null;
                 }
             };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+
+                    if (data.type === 'jobs_update') {
+                        if (Array.isArray(data.jobs)) {
+                            renderJobs(data.jobs);
+                        }
+                        if (data.proxy_summary && typeof proxyUI !== 'undefined') {
+                            proxyUI.summary = { ...proxyUI.summary, ...data.proxy_summary };
+                            proxyUI.renderHeaderBadge();
+                            proxyUI.renderSummaryBar();
+                        }
+                    } else if (data.type === 'proxy_update') {
+                        if (typeof proxyUI !== 'undefined') {
+                            proxyUI.updateState(data);
+                        }
+                    }
+                } catch (err) {
+                    console.error('[WebSocket] Error processing message payload:', err, event.data);
+                }
+            };
+
+            ws.onerror = (err) => {
+                console.warn('[WebSocket] Connection error:', err);
+            };
+
             ws.onclose = () => {
-                setTimeout(connectWebSocket, 2000);
+                const baseDelay = Math.min(10000, 1000 * Math.pow(1.5, wsReconnectAttempts));
+                const jitter = (Math.random() - 0.5) * 500;
+                const delay = Math.max(1000, Math.round(baseDelay + jitter));
+                wsReconnectAttempts++;
+                wsReconnectTimeout = setTimeout(connectWebSocket, delay);
             };
         }
+
         connectWebSocket();
 
+        // Queue Download Card Integration with Proxy Attribution
         const renderJobs = (jobs) => {
-            if (jobs.length > 0) document.getElementById('queueSection').classList.remove('hidden');
-            else document.getElementById('queueSection').classList.add('hidden');
-            
+            const emptyState = document.getElementById('queueEmptyState');
+            if (emptyState) {
+                if (jobs.length > 0) emptyState.classList.add('hidden');
+                else emptyState.classList.remove('hidden');
+            }
+
             const completed = jobs.filter(j => j.status === 'done').length;
             if (document.getElementById('completedCount')) {
                 document.getElementById('completedCount').innerText = completed;
                 document.getElementById('totalCount').innerText = jobs.length;
             }
-            
+
             const list = document.getElementById('jobList');
-            list.innerHTML = jobs.map(j => `
-                <div class="glass p-4 rounded-xl space-y-3 ${j.status === 'failed' ? 'border-red-500/30' : ''} ${j.status === 'cancelled' || j.status === 'archived' ? 'opacity-50' : ''}">
-                    <div class="flex justify-between items-start">
-                        <div class="truncate max-w-[70%]">
-                            <h4 class="font-bold truncate">${j.title}</h4>
-                            <p class="text-[10px] ${j.status === 'failed' ? 'text-red-400' : 'text-slate-500'} uppercase tracking-widest font-semibold mt-1">${j.status}</p>
+            list.innerHTML = jobs.map(j => {
+                let proxyBadge = '';
+                const pInfo = j.proxy_id ? proxyUI.getProxy(j.proxy_id) : null;
+                const activeProxyId = j.proxy_id || 'direct';
+
+                if (activeProxyId === 'direct') {
+                    proxyBadge = `
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono-tabular bg-[#14161B] text-[#8B92A5] border border-[#252830]" title="Direct connection">
+                            <i data-lucide="shield-off" class="w-2.5 h-2.5"></i> Direct
+                        </span>
+                    `;
+                } else {
+                    const display = j.proxy_display || (pInfo ? (pInfo.egress_ip || pInfo.display_url) : activeProxyId);
+                    const latency = (j.proxy_latency_ms && j.proxy_latency_ms > 0) ? ` (${Math.round(j.proxy_latency_ms)}ms)` :
+                                    (pInfo && pInfo.latency_ms > 0) ? ` (${Math.round(pInfo.latency_ms)}ms)` : '';
+                    proxyBadge = `
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono-tabular bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30" title="Proxy: ${escapeHtml(activeProxyId)}">
+                            <i data-lucide="shield-check" class="w-2.5 h-2.5"></i> ${escapeHtml(display)}${latency}
+                        </span>
+                    `;
+                }
+
+                let retryBadge = '';
+                if ((j.retry_count && j.retry_count > 0 && j.status === 'downloading') || j.is_retrying) {
+                    retryBadge = `
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-semibold bg-[#1F140E] text-[#FF6B2C] border border-[#FF6B2C]/30 animate-pulse">
+                            <i data-lucide="refresh-cw" class="w-2.5 h-2.5 animate-spin"></i> Swap ${j.retry_count || 1}/3
+                        </span>
+                    `;
+                }
+
+                const barColor = j.status === 'failed' ? 'bg-[#EF4444]' :
+                                 j.status === 'done' ? 'bg-[#10B981]' :
+                                 j.status === 'paused' ? 'bg-[#F59E0B]' :
+                                 (j.status === 'cancelled' || j.status === 'archived') ? 'bg-[#484D5C]' : 'bg-[#FF6B2C]';
+
+                return `
+                    <div class="p-3.5 rounded bg-[#0A0B0E] border ${j.status === 'failed' ? 'border-[#EF4444]/40' : 'border-[#252830]'} space-y-2.5 ${j.status === 'cancelled' || j.status === 'archived' ? 'opacity-50' : ''}">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0 space-y-1">
+                                <h4 class="text-xs font-bold truncate text-[#F3F4F6]">${escapeHtml(j.title)}</h4>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono-tabular text-[10px] ${j.status === 'failed' ? 'text-[#EF4444]' : j.status === 'done' ? 'text-[#10B981]' : 'text-[#8B92A5]'} uppercase tracking-wider font-semibold">${escapeHtml(j.status)}</span>
+                                    ${proxyBadge}
+                                    ${retryBadge}
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <p class="text-xs font-mono-tabular font-bold text-[#F3F4F6]">${j.percent.toFixed(1)}%</p>
+                                <p class="text-[10px] font-mono-tabular text-[#8B92A5]">${escapeHtml(j.speed)} | ${escapeHtml(j.eta)}</p>
+                            </div>
                         </div>
-                        <div class="text-right">
-                            <p class="text-sm font-mono">${j.percent.toFixed(1)}%</p>
-                            <p class="text-[10px] text-slate-500">${j.speed} | ${j.eta}</p>
+                        ${j.status === 'failed' ? `<p class="text-[10px] font-mono-tabular text-[#EF4444] bg-[#220B0E] p-2 rounded border border-[#EF4444]/25">${escapeHtml(j.error)}</p>` : ''}
+                        <div class="w-full h-1.5 bg-[#14161B] rounded-xs overflow-hidden border border-[#252830]">
+                            <div class="progress-bar h-full ${barColor}" style="width: ${j.percent}%"></div>
+                        </div>
+                        <div class="flex justify-end gap-3 pt-1 border-t border-[#1A1D24]">
+                            ${j.status === 'archived' ?
+                                `<button onclick="api.redownload('${j.id}')" class="flex items-center gap-1 font-mono-tabular text-[10px] uppercase font-bold text-[#8B92A5] hover:text-[#FF6B2C] transition-colors cursor-pointer"><i data-lucide="refresh-cw" class="w-3 h-3"></i> Redownload</button>` : ''}
+                            ${j.status === 'downloading' || j.status === 'queued' ?
+                                `<button onclick="api.pause('${j.id}')" class="flex items-center gap-1 font-mono-tabular text-[10px] uppercase font-bold text-[#8B92A5] hover:text-[#F59E0B] transition-colors cursor-pointer"><i data-lucide="pause-circle" class="w-3 h-3"></i> Pause</button>` : ''}
+                            ${j.status === 'paused' ?
+                                `<button onclick="api.resume('${j.id}')" class="flex items-center gap-1 font-mono-tabular text-[10px] uppercase font-bold text-[#8B92A5] hover:text-[#10B981] transition-colors cursor-pointer"><i data-lucide="play-circle" class="w-3 h-3"></i> Resume</button>` : ''}
+                            ${['queued', 'downloading', 'paused', 'failed'].includes(j.status) ?
+                                `<button onclick="api.stop('${j.id}')" class="flex items-center gap-1 font-mono-tabular text-[10px] uppercase font-bold text-[#8B92A5] hover:text-[#EF4444] transition-colors cursor-pointer"><i data-lucide="stop-circle" class="w-3 h-3"></i> Stop</button>` : ''}
                         </div>
                     </div>
-                    ${j.status === 'failed' ? `<p class="text-[10px] text-red-400/80 bg-red-500/5 p-2 rounded-lg border border-red-500/10">${j.error}</p>` : ''}
-                    <div class="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                        <div class="progress-bar h-full ${
-                            j.status === 'failed' ? 'bg-red-500' : 
-                            j.status === 'paused' ? 'bg-amber-500' :
-                            j.status === 'cancelled' || j.status === 'archived' ? 'bg-slate-600' : 'bg-indigo-500'
-                        }" style="width: ${j.percent}%"></div>
-                    </div>
-                    <div class="flex justify-end gap-4 pt-1 border-t border-white/5 mt-3">
-                        ${j.status === 'archived' ? 
-                            `<button onclick="api.redownload('${j.id}')" class="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400 hover:text-indigo-400 transition-colors"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Redownload</button>` : ''}
-                        ${j.status === 'downloading' || j.status === 'queued' ? 
-                            `<button onclick="api.pause('${j.id}')" class="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400 hover:text-amber-400 transition-colors"><i data-lucide="pause-circle" class="w-3.5 h-3.5"></i> Pause</button>` : ''}
-                        ${j.status === 'paused' ? 
-                            `<button onclick="api.resume('${j.id}')" class="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400 hover:text-green-400 transition-colors"><i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Resume</button>` : ''}
-                        ${['queued', 'downloading', 'paused', 'failed'].includes(j.status) ? 
-                            `<button onclick="api.stop('${j.id}')" class="flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400 hover:text-red-400 transition-colors"><i data-lucide="stop-circle" class="w-3.5 h-3.5"></i> Stop</button>` : ''}
-                    </div>
-                </div>
-            `).join('');
-            lucide.createIcons();
+                `;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
         };
 
-        // Polling loop just for status
         setInterval(async () => {
-            updateStatus(); 
-        }, 3000);
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                updateStatus();
+            }
+        }, 15000);
+
+        // ==============================================================
+        // PLAYLIST INSPECTOR & TRACK PICKER CONTROLLER
+        // ==============================================================
+        const inspectorUI = {
+            currentData: null,
+            selectedSet: new Set(),
+
+            open(data) {
+                this.currentData = data;
+                this.selectedSet = new Set(data.entries.map(e => e.id));
+                document.getElementById('inspectorTitle').innerText = data.title || 'Playlist Inspector';
+                document.getElementById('inspectorSubtitle').innerText = `${data.entries.length} tracks detected • Channel: ${data.channel || 'Uploader'}`;
+                this.render();
+                const m = document.getElementById('inspectorModal');
+                if (m) {
+                    m.classList.remove('hidden');
+                    m.classList.add('flex');
+                }
+                if (window.lucide) lucide.createIcons();
+            },
+
+            close() {
+                const m = document.getElementById('inspectorModal');
+                if (m) {
+                    m.classList.add('hidden');
+                    m.classList.remove('flex');
+                }
+            },
+
+            selectAll(all) {
+                if (all && this.currentData) {
+                    this.selectedSet = new Set(this.currentData.entries.map(e => e.id));
+                } else {
+                    this.selectedSet.clear();
+                }
+                this.render();
+            },
+
+            toggleTrack(id) {
+                if (this.selectedSet.has(id)) {
+                    this.selectedSet.delete(id);
+                } else {
+                    this.selectedSet.add(id);
+                }
+                this.updateCount();
+            },
+
+            updateCount() {
+                const total = this.currentData ? this.currentData.entries.length : 0;
+                document.getElementById('inspectorSelectedCount').innerText = `${this.selectedSet.size} / ${total} Selected`;
+            },
+
+            render() {
+                const container = document.getElementById('inspectorTrackList');
+                if (!this.currentData || !this.currentData.entries) return;
+
+                container.innerHTML = this.currentData.entries.map((track, idx) => {
+                    const isChecked = this.selectedSet.has(track.id) ? 'checked' : '';
+                    const dur = track.duration ? `${Math.floor(track.duration / 60)}:${(track.duration % 60).toString().padStart(2, '0')}` : '--:--';
+                    return `
+                        <label class="flex items-center justify-between p-3 rounded bg-[#0A0B0E] border border-[#252830] hover:border-[#323742] cursor-pointer transition-colors group">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <input type="checkbox" ${isChecked} onchange="inspectorUI.toggleTrack('${track.id}')"
+                                    class="w-4 h-4 rounded-xs accent-[#FF6B2C] cursor-pointer">
+                                <span class="font-mono-tabular text-[11px] text-[#8B92A5] w-6 text-right">#${idx + 1}</span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-semibold text-[#F3F4F6] truncate group-hover:text-[#FF6B2C] transition-colors">${escapeHtml(track.title)}</div>
+                                    <div class="text-[10px] font-mono-tabular text-[#8B92A5] truncate">${escapeHtml(track.uploader || 'Artist')}</div>
+                                </div>
+                            </div>
+                            <span class="font-mono-tabular text-[11px] text-[#8B92A5] ml-3 shrink-0">${dur}</span>
+                        </label>
+                    `;
+                }).join('');
+                this.updateCount();
+            },
+
+            queueSelected() {
+                if (this.selectedSet.size === 0) {
+                    showToast('Please select at least one track to download.', 'error');
+                    return;
+                }
+                inspectedTrackSelection = Array.from(this.selectedSet);
+                showToast(`Queued ${inspectedTrackSelection.length} selected tracks. Starting download...`, 'success');
+                this.close();
+                document.getElementById('submitBtn').click();
+            }
+        };
+
+        // ==============================================================
+        // IN-BROWSER MEDIA LIBRARY & PLAYER CONTROLLER
+        // ==============================================================
+        const libraryUI = {
+            items: [],
+            activeFilter: 'all',
+            searchQuery: '',
+
+            openModal() {
+                const m = document.getElementById('libraryModal');
+                if (m) {
+                    m.classList.remove('hidden');
+                    m.classList.add('flex');
+                }
+                this.load();
+                if (window.lucide) lucide.createIcons();
+            },
+
+            closeModal() {
+                const m = document.getElementById('libraryModal');
+                if (m) {
+                    m.classList.add('hidden');
+                    m.classList.remove('flex');
+                }
+                this.stopPlayer();
+            },
+
+            async load() {
+                try {
+                    const res = await api.library.list(this.searchQuery);
+                    if (res.status === 'success') {
+                        this.items = res.items || [];
+                        this.render();
+                    }
+                } catch (e) {
+                    showToast('Failed to load media library: ' + e.message, 'error');
+                }
+            },
+
+            filter(query) {
+                this.searchQuery = query.toLowerCase();
+                this.render();
+            },
+
+            setFilter(type) {
+                this.activeFilter = type;
+                ['all', 'audio', 'video'].forEach(f => {
+                    const btn = document.getElementById(`libFilter${f.charAt(0).toUpperCase() + f.slice(1)}`);
+                    if (btn) {
+                        if (f === type) {
+                            btn.className = 'px-3 py-1.5 rounded bg-[#1A1D24] text-[#FF6B2C] border border-[#FF6B2C]/50 font-mono-tabular font-bold cursor-pointer';
+                        } else {
+                            btn.className = 'px-3 py-1.5 rounded bg-[#0A0B0E] text-[#8B92A5] hover:text-[#F3F4F6] border border-[#252830] font-mono-tabular font-bold cursor-pointer';
+                        }
+                    }
+                });
+                this.render();
+            },
+
+            render() {
+                const container = document.getElementById('libraryListContainer');
+                document.getElementById('libraryItemCountBadge').innerText = `${this.items.length} Files`;
+
+                const clearBtn = document.getElementById('libraryClearAllBtn');
+                if (clearBtn) {
+                    if (this.items.length > 0) {
+                        clearBtn.classList.remove('hidden');
+                        clearBtn.classList.add('inline-flex');
+                    } else {
+                        clearBtn.classList.add('hidden');
+                        clearBtn.classList.remove('inline-flex');
+                    }
+                }
+
+                let filtered = this.items.filter(it => {
+                    if (this.activeFilter === 'audio' && it.media_type !== 'audio') return false;
+                    if (this.activeFilter === 'video' && it.media_type !== 'video') return false;
+                    if (this.searchQuery && !it.title.toLowerCase().includes(this.searchQuery) && !(it.channel || '').toLowerCase().includes(this.searchQuery)) {
+                        return false;
+                    }
+                    return true;
+                });
+
+                if (filtered.length === 0) {
+                    container.innerHTML = `
+                        <div class="py-16 text-center space-y-3">
+                            <i data-lucide="folder-search" class="w-8 h-8 mx-auto text-[#8B92A5]"></i>
+                            <p class="font-mono-tabular text-xs uppercase tracking-wider text-[#8B92A5]">No media found in library matching criteria.</p>
+                        </div>
+                    `;
+                    if (window.lucide) lucide.createIcons();
+                    return;
+                }
+
+                container.innerHTML = filtered.map(it => {
+                    const isVideo = it.media_type === 'video';
+                    const iconName = isVideo ? 'video' : 'music';
+                    const formatBadge = isVideo
+                        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold uppercase bg-[#1F140E] text-[#FF6B2C] border border-[#FF6B2C]/30">${it.format}</span>`
+                        : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-bold uppercase bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30">${it.format}</span>`;
+                    const sizeMb = (it.file_size / (1024 * 1024)).toFixed(1);
+                    const dur = it.duration ? `${Math.floor(it.duration / 60)}:${(it.duration % 60).toString().padStart(2, '0')}` : '--:--';
+                    const escapedTitle = encodeURIComponent(it.title);
+                    const streamBtn = it.file_exists && it.stream_url
+                        ? `<button onclick="libraryUI.playMedia('${it.video_id}', '${escapedTitle}', '${it.media_type}', '${it.stream_url}')"
+                                class="px-3 py-1.5 rounded bg-[#1A1D24] hover:bg-[#252830] text-[#FF6B2C] border border-[#FF6B2C]/40 font-mono-tabular font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Play
+                           </button>`
+                        : `<span class="text-[10px] text-[#F59E0B] font-mono-tabular uppercase">File Moved</span>`;
+
+                    return `
+                        <div class="p-3.5 rounded bg-[#0A0B0E] border border-[#252830] hover:border-[#323742] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center flex-shrink-0">
+                                    <i data-lucide="${iconName}" class="w-4 h-4 text-[#FF6B2C]"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-xs font-bold text-[#F3F4F6] truncate max-w-sm sm:max-w-md">${escapeHtml(it.title)}</h4>
+                                    <div class="flex items-center gap-2 mt-0.5 text-[10px] font-mono-tabular text-[#8B92A5]">
+                                        <span>${escapeHtml(it.channel || 'Media')}</span>
+                                        <span>•</span>
+                                        <span>${dur}</span>
+                                        <span>•</span>
+                                        <span>${sizeMb} MB</span>
+                                        <span>•</span>
+                                        ${formatBadge}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 self-end sm:self-center">
+                                ${streamBtn}
+                                <button onclick="libraryUI.deleteItem('${it.video_id}')" class="p-1.5 hover:bg-[#EF4444]/15 text-[#8B92A5] hover:text-[#EF4444] rounded transition-colors cursor-pointer" title="Remove from Library">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                if (window.lucide) lucide.createIcons();
+            },
+
+            playMedia(videoId, titleEncoded, mediaType, streamUrl) {
+                const title = decodeURIComponent(titleEncoded);
+                const container = document.getElementById('inlinePlayerContainer');
+                const audioPlayer = document.getElementById('html5AudioPlayer');
+                const videoPlayer = document.getElementById('html5VideoPlayer');
+                const typeIcon = document.getElementById('playerTypeIcon');
+
+                container.classList.remove('hidden');
+                document.getElementById('playerTitle').innerText = title;
+
+                if (mediaType === 'video') {
+                    audioPlayer.pause();
+                    audioPlayer.classList.add('hidden');
+                    videoPlayer.classList.remove('hidden');
+                    videoPlayer.src = streamUrl;
+                    videoPlayer.play();
+                    typeIcon.setAttribute('data-lucide', 'video');
+                } else {
+                    videoPlayer.pause();
+                    videoPlayer.classList.add('hidden');
+                    audioPlayer.classList.remove('hidden');
+                    audioPlayer.src = streamUrl;
+                    audioPlayer.play();
+                    typeIcon.setAttribute('data-lucide', 'music');
+                }
+                if (window.lucide) lucide.createIcons();
+            },
+
+            stopPlayer() {
+                const audioPlayer = document.getElementById('html5AudioPlayer');
+                const videoPlayer = document.getElementById('html5VideoPlayer');
+                if (audioPlayer) { audioPlayer.pause(); audioPlayer.src = ''; }
+                if (videoPlayer) { videoPlayer.pause(); videoPlayer.src = ''; }
+                const container = document.getElementById('inlinePlayerContainer');
+                if (container) container.classList.add('hidden');
+            },
+
+            async deleteItem(videoId) {
+                if (confirm('Delete this track from your library and history?')) {
+                    try {
+                        const res = await api.library.delete(videoId, true);
+                        if (res.status === 'success') {
+                            showToast('Deleted from library', 'success');
+                            this.load();
+                        }
+                    } catch (e) {
+                        showToast('Error deleting item: ' + e.message, 'error');
+                    }
+                }
+            },
+
+            async clearAll() {
+                if (this.items.length === 0) return;
+                if (!confirm(`Clear all ${this.items.length} item(s) from your library and delete their downloaded files?`)) {
+                    return;
+                }
+                try {
+                    this.stopPlayer();
+                    const res = await api.library.clear(true);
+                    if (res.status === 'success') {
+                        showToast(`Cleared ${res.cleared_count ?? this.items.length} item(s) from library`, 'success');
+                        await this.load();
+                    }
+                } catch (e) {
+                    showToast('Error clearing library: ' + e.message, 'error');
+                }
+            }
+        };
     </script>
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ============================================================== -->
+    <!-- PROXY MANAGEMENT MAIN MODAL                                    -->
+    <!-- ============================================================== -->
+    <div id="proxyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 transition-opacity duration-200" style="z-index: 50;" role="dialog" aria-modal="true" aria-labelledby="proxyModalTitle" onclick="if(event.target === this) proxyUI.closeModal()">
+        <div class="relative w-full max-w-5xl max-h-[92vh] flex flex-col rack-panel rounded-lg shadow-2xl overflow-hidden animate-fade">
+
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-[#252830] flex flex-wrap justify-between items-center gap-4 bg-[#0A0B0E]">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center text-[#FF6B2C]">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 id="proxyModalTitle" class="font-display text-lg font-bold text-[#F3F4F6] uppercase tracking-tight">Proxy Pool &amp; Circuit Breakers</h2>
+                            <span id="poolLivePill" class="text-[10px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#1A1D24] text-[#C4C8D4] border border-[#252830] uppercase">Direct Mode</span>
+                        </div>
+                        <p class="text-xs text-[#8B92A5] mt-0.5">
+                            Dual-tier canary probing, automated 4-state failover, and track-sticky YouTube CDN session affinity.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Header Action Controls -->
+                <div class="flex items-center gap-2">
+                    <button id="testAllCanaryBtn" onclick="proxyUI.triggerTestAll()"
+                        class="h-8 px-3 bg-[#1A1D24] hover:bg-[#252830] active:translate-y-px text-[#C4C8D4] hover:text-[#F3F4F6] border border-[#323742] rounded font-mono-tabular text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                        title="Run canary connectivity & YouTube generate_204 probe on all proxies">
+                        <i id="testAllIcon" data-lucide="activity" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                        <span id="testAllLabel">Test All Canary</span>
+                    </button>
+
+                    <button onclick="proxyUI.openAddModal()"
+                        class="h-8 px-3.5 bg-[#FF6B2C] hover:bg-[#ff7d45] active:translate-y-px text-[#0D0E11] rounded font-mono-tabular text-xs font-bold flex items-center gap-1.5 transition-all shadow-[inset_0_1px_0_0_#FFA37A] cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        <span>Add Proxies</span>
+                    </button>
+
+                    <button onclick="proxyUI.closeModal()"
+                        class="h-8 w-8 flex items-center justify-center text-[#8B92A5] hover:text-[#F3F4F6] bg-[#14161B] hover:bg-[#1A1D24] border border-[#252830] rounded transition-all cursor-pointer"
+                        title="Close (Esc)">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Summary Bar -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 border-b border-[#252830] bg-[#111318]">
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#252830] space-y-1">
+                    <div class="flex items-center justify-between text-[#8B92A5] font-mono-tabular text-[11px] uppercase">
+                        <span>Total Pool</span>
+                        <i data-lucide="server" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xl font-bold font-mono-tabular text-[#F3F4F6]" id="statTotalCount">0</div>
+                    <div class="text-[10px] font-mono-tabular text-[#8B92A5]">Configured endpoints</div>
+                </div>
+
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#10B981]/30 space-y-1">
+                    <div class="flex items-center justify-between text-[#10B981] font-mono-tabular text-[11px] uppercase font-semibold">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span> Healthy</span>
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xl font-bold font-mono-tabular text-[#10B981]" id="statHealthyCount">0</div>
+                    <div class="text-[10px] text-[#10B981]/80 font-mono-tabular" id="statAvgLatency">Avg: -- ms</div>
+                </div>
+
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#F59E0B]/30 space-y-1">
+                    <div class="flex items-center justify-between text-[#F59E0B] font-mono-tabular text-[11px] uppercase font-semibold">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span> Degraded</span>
+                        <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xl font-bold font-mono-tabular text-[#F59E0B]" id="statDegradedCount">0</div>
+                    <div class="text-[10px] font-mono-tabular text-[#F59E0B]/80">High TTFB / slow</div>
+                </div>
+
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#EF4444]/30 space-y-1">
+                    <div class="flex items-center justify-between text-[#EF4444] font-mono-tabular text-[11px] uppercase font-semibold">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span> Quarantined</span>
+                        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-xl font-bold font-mono-tabular text-[#EF4444]" id="statQuarantinedCount">0</div>
+                    <div class="text-[10px] font-mono-tabular text-[#EF4444]/80">Exponential backoff</div>
+                </div>
+
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#252830] space-y-1 col-span-2 sm:col-span-1">
+                    <div class="flex items-center justify-between text-[#8B92A5] font-mono-tabular text-[11px] uppercase">
+                        <span>Direct Fallback</span>
+                        <i data-lucide="radio" class="w-3.5 h-3.5 text-[#FF6B2C]"></i>
+                    </div>
+                    <div class="mt-1" id="statFallbackPill">
+                        <span class="px-2 py-0.5 rounded font-mono-tabular text-[11px] bg-[#0B1E17] text-[#10B981] border border-[#10B981]/30">Permitted</span>
+                    </div>
+                    <div class="text-[10px] text-[#8B92A5] font-mono-tabular" id="statActiveLeases">0 active leases</div>
+                </div>
+            </div>
+
+            <!-- Pool Strategy & Controls Bar -->
+            <div class="px-5 py-3 bg-[#0A0B0E] border-b border-[#252830] flex flex-wrap items-center justify-between gap-4 text-xs">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <label for="proxyRotationStrategy" class="text-[#8B92A5] font-mono-tabular font-semibold flex items-center gap-1.5">
+                            <i data-lucide="sliders" class="w-3.5 h-3.5 text-[#FF6B2C]"></i> Strategy:
+                        </label>
+                        <select id="proxyRotationStrategy" onchange="proxyUI.handleStrategyChange(this.value)"
+                            class="rack-select h-8 px-2.5 rounded cursor-pointer">
+                            <option value="track_sticky">Track-Sticky (YouTube Session Bound)</option>
+                            <option value="least_latency">Least Latency (Fastest Canary TTFB)</option>
+                            <option value="round_robin">Round Robin (Even Distribution)</option>
+                        </select>
+                    </div>
+
+                    <!-- Direct Fallback Switch -->
+                    <div class="flex items-center gap-2 pl-3 border-l border-[#252830]">
+                        <label class="relative inline-flex items-center cursor-pointer select-none">
+                            <input type="checkbox" id="directFallbackToggle" class="sr-only peer" onchange="proxyUI.handleFallbackToggle(this.checked)">
+                            <div class="w-11 h-6 bg-[#14161B] border border-[#323742] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[1px] after:left-[1px] after:bg-[#F3F4F6] after:border-[#323742] after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#FF6B2C] peer-checked:border-[#FF6B2C] shadow-inner"></div>
+                            <span class="ml-2.5 text-[#C4C8D4] hover:text-[#F3F4F6] font-mono-tabular text-xs transition-colors">Allow Direct Host IP Fallback</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span id="settingsSaveIndicator" class="text-[11px] text-[#10B981] font-mono-tabular hidden items-center gap-1">
+                        <i data-lucide="check" class="w-3 h-3"></i> Saved
+                    </span>
+                    <button onclick="proxyUI.fetchProxies(true)" class="p-1.5 bg-[#14161B] hover:bg-[#1A1D24] border border-[#252830] rounded text-[#8B92A5] hover:text-[#F3F4F6] transition-colors cursor-pointer" title="Refresh List">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Proxy Inventory List Container -->
+            <div class="flex-1 overflow-y-auto max-h-[50vh] p-4 sm:p-5 space-y-2.5" id="proxyListContainer">
+                <div id="proxyListLoading" class="py-16 text-center space-y-3">
+                    <i data-lucide="loader-2" class="w-7 h-7 mx-auto text-[#FF6B2C] animate-spin"></i>
+                    <p class="font-mono-tabular text-xs text-[#8B92A5] uppercase">Loading proxy pool inventory...</p>
+                </div>
+                <div id="proxyListEmpty" class="hidden py-14 text-center space-y-4">
+                    <div class="w-12 h-12 mx-auto rounded bg-[#0A0B0E] border border-[#252830] flex items-center justify-center text-[#8B92A5]">
+                        <i data-lucide="shield-off" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-display text-sm font-bold text-[#F3F4F6] uppercase">No Proxies Configured</h4>
+                        <p class="text-xs text-[#8B92A5] max-w-md mx-auto mt-1">
+                            All downloads currently execute through your direct host connection. Add proxies to distribute requests and bypass rate limits.
+                        </p>
+                    </div>
+                    <button onclick="proxyUI.openAddModal()" class="px-4 py-2 bg-[#FF6B2C] hover:bg-[#ff7d45] text-[#0D0E11] rounded font-mono-tabular text-xs font-bold inline-flex items-center gap-2 cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Your First Proxy
+                    </button>
+                </div>
+                <div id="proxyTableBody" class="space-y-2.5">
+                    <!-- Dynamic Proxy Cards injected here by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- ADD / IMPORT PROXIES SUB-MODAL                                 -->
+    <!-- ============================================================== -->
+    <div id="addProxyModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/85 transition-all duration-200" style="z-index: 70;" role="dialog" aria-modal="true" aria-labelledby="addProxyTitle" onclick="if(event.target === this) proxyUI.closeAddModal()">
+        <div class="relative w-full max-w-2xl rack-panel rounded-lg shadow-2xl overflow-hidden animate-fade">
+            <div class="px-5 py-4 border-b border-[#252830] flex justify-between items-center bg-[#0A0B0E]">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center text-[#FF6B2C]">
+                        <i data-lucide="file-plus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 id="addProxyTitle" class="font-display text-base font-bold text-[#F3F4F6] uppercase">Import Proxies</h3>
+                        <p class="text-xs text-[#8B92A5]">Batch add free, private, or rotating gateway proxies.</p>
+                    </div>
+                </div>
+                <button onclick="proxyUI.closeAddModal()" class="p-1.5 text-[#8B92A5] hover:text-[#F3F4F6] bg-[#14161B] border border-[#252830] rounded cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="p-3 rounded bg-[#0A0B0E] border border-[#252830] text-xs space-y-1.5 text-[#C4C8D4]">
+                    <p class="font-mono-tabular font-semibold text-[#F3F4F6] flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-3.5 h-3.5 text-[#FF6B2C]"></i> Supported Formats (One per line):
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 font-mono-tabular text-[11px] text-[#8B92A5] pl-5">
+                        <div>• <span class="text-[#F3F4F6]">host:port</span> (Free/Datacenter)</div>
+                        <div>• <span class="text-[#F3F4F6]">user:pass@host:port</span> (Private Auth)</div>
+                        <div>• <span class="text-[#F3F4F6]">host:port:user:pass</span> (Provider Export)</div>
+                        <div>• <span class="text-[#F3F4F6]">socks5://host:port</span> (SOCKS4/5/5h)</div>
+                        <div class="sm:col-span-2">• <span class="text-[#F3F4F6]">user-session_&lt;uuid&gt;:pass@gateway:port</span> (Rotating Gateway)</div>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-xs font-mono-tabular">
+                        <label for="proxyImportInput" class="font-semibold text-[#C4C8D4] uppercase">Proxy List</label>
+                        <span id="detectedProxyCount" class="text-[#FF6B2C]">0 valid entries detected</span>
+                    </div>
+                    <textarea id="proxyImportInput" rows="7"
+                        placeholder="185.220.101.5:8080&#10;user:secret@192.168.1.50:3128&#10;45.76.12.34:9050:admin:pass123&#10;socks5://198.51.100.12:1080&#10;user-session_<uuid>:secret@gate.smartproxy.com:7000"
+                        oninput="proxyUI.handleImportInput(this.value)"
+                        class="w-full p-3.5 rounded rack-well font-mono-tabular text-xs text-[#F3F4F6] placeholder-[#484D5C] focus:border-[#FF6B2C] outline-none resize-none leading-relaxed"></textarea>
+                </div>
+
+                <div id="importFeedback" class="hidden p-3 rounded text-xs font-medium"></div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="proxyUI.closeAddModal()" class="px-3.5 py-2 text-[#8B92A5] hover:text-[#F3F4F6] font-mono-tabular text-xs font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" id="importOnlyBtn" onclick="proxyUI.submitImport(false)"
+                        class="px-4 py-2 bg-[#1A1D24] hover:bg-[#252830] text-[#F3F4F6] border border-[#323742] rounded font-mono-tabular text-xs font-bold transition-all cursor-pointer">
+                        Import Only
+                    </button>
+                    <button type="button" id="importAndTestBtn" onclick="proxyUI.submitImport(true)"
+                        class="px-4 py-2 bg-[#FF6B2C] hover:bg-[#ff7d45] active:translate-y-px text-[#0D0E11] rounded font-mono-tabular text-xs font-bold flex items-center gap-1.5 shadow-[inset_0_1px_0_0_#FFA37A] transition-all cursor-pointer">
+                        <i data-lucide="check-check" class="w-4 h-4"></i>
+                        <span>Import &amp; Test Now</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- PLAYLIST INSPECTOR & TRACK PICKER MODAL                        -->
+    <!-- ============================================================== -->
+    <div id="inspectorModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/85 transition-all duration-200" style="z-index: 70;" role="dialog" aria-modal="true" onclick="if(event.target === this) inspectorUI.close()">
+        <div class="relative w-full max-w-3xl max-h-[90vh] flex flex-col rack-panel rounded-lg shadow-2xl overflow-hidden animate-fade">
+            <div class="px-5 py-4 border-b border-[#252830] flex justify-between items-center bg-[#0A0B0E]">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center text-[#FF6B2C]">
+                        <i data-lucide="list-video" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 id="inspectorTitle" class="font-display text-base font-bold text-[#F3F4F6] uppercase">Playlist Track Inspector</h3>
+                        <p id="inspectorSubtitle" class="text-xs text-[#8B92A5]">Select desired tracks to download</p>
+                    </div>
+                </div>
+                <button onclick="inspectorUI.close()" class="p-1.5 text-[#8B92A5] hover:text-[#F3F4F6] bg-[#14161B] border border-[#252830] rounded cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="px-5 py-2.5 bg-[#111318] border-b border-[#252830] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-2">
+                    <button onclick="inspectorUI.selectAll(true)" class="px-2.5 py-1 bg-[#1A1D24] hover:bg-[#252830] text-[#F3F4F6] rounded font-mono-tabular font-semibold border border-[#252830] cursor-pointer">Select All</button>
+                    <button onclick="inspectorUI.selectAll(false)" class="px-2.5 py-1 bg-[#1A1D24] hover:bg-[#252830] text-[#8B92A5] rounded font-mono-tabular font-semibold border border-[#252830] cursor-pointer">Deselect All</button>
+                </div>
+                <div class="font-mono-tabular text-[#FF6B2C] font-bold" id="inspectorSelectedCount">0 / 0 Selected</div>
+            </div>
+
+            <div id="inspectorTrackList" class="flex-1 overflow-y-auto p-4 space-y-2 max-h-[55vh]">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-[#252830] flex items-center justify-between bg-[#0A0B0E]">
+                <button type="button" onclick="inspectorUI.close()" class="px-4 py-2 text-[#8B92A5] hover:text-[#F3F4F6] font-mono-tabular text-xs font-semibold cursor-pointer">Cancel</button>
+                <button type="button" onclick="inspectorUI.queueSelected()" class="px-4 py-2 bg-[#FF6B2C] hover:bg-[#ff7d45] active:translate-y-px text-[#0D0E11] rounded font-mono-tabular text-xs font-bold flex items-center gap-1.5 shadow-[inset_0_1px_0_0_#FFA37A] cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Queue Selected Tracks</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- IN-BROWSER MEDIA LIBRARY & PLAYER MODAL                        -->
+    <!-- ============================================================== -->
+    <div id="libraryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/85 transition-all duration-200" style="z-index: 50;" role="dialog" aria-modal="true" onclick="if(event.target === this) libraryUI.closeModal()">
+        <div class="relative w-full max-w-5xl max-h-[92vh] flex flex-col rack-panel rounded-lg shadow-2xl overflow-hidden animate-fade">
+            <div class="px-5 py-4 border-b border-[#252830] flex flex-wrap justify-between items-center gap-4 bg-[#0A0B0E]">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded bg-[#14161B] border border-[#252830] flex items-center justify-center text-[#FF6B2C]">
+                        <i data-lucide="film" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="font-display text-lg font-bold text-[#F3F4F6] uppercase">Local Media Library</h2>
+                            <span id="libraryItemCountBadge" class="text-[11px] px-2 py-0.5 rounded font-mono-tabular font-semibold bg-[#1A1D24] text-[#C4C8D4] border border-[#252830]">0 Files</span>
+                        </div>
+                        <p class="text-xs text-[#8B92A5] mt-0.5">Stream downloaded 4K/HD video and Hi-Res audio directly in your browser.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="libraryClearAllBtn" onclick="libraryUI.clearAll()" class="hidden h-8 px-3 bg-[#220B0E] hover:bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/40 rounded font-mono-tabular text-xs font-bold items-center gap-1.5 transition-all cursor-pointer" title="Clear All Library Items">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Clear All</span>
+                    </button>
+                    <button onclick="libraryUI.load()" class="h-8 w-8 flex items-center justify-center bg-[#14161B] hover:bg-[#1A1D24] text-[#C4C8D4] border border-[#252830] rounded transition-all cursor-pointer" title="Refresh Library">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="libraryUI.closeModal()" class="h-8 w-8 flex items-center justify-center bg-[#14161B] hover:bg-[#1A1D24] text-[#8B92A5] hover:text-[#F3F4F6] border border-[#252830] rounded transition-all cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Built-In Streaming Player Bar -->
+            <div id="inlinePlayerContainer" class="hidden px-5 py-3.5 bg-[#111318] border-b border-[#FF6B2C]/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <div class="w-9 h-9 rounded bg-[#1F140E] border border-[#FF6B2C]/40 flex items-center justify-center text-[#FF6B2C] flex-shrink-0">
+                        <i id="playerTypeIcon" data-lucide="music" class="w-4 h-4"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <div id="playerTitle" class="text-xs font-bold text-[#F3F4F6] truncate max-w-xs sm:max-w-md">Track Title</div>
+                        <div id="playerSubtitle" class="text-[10px] font-mono-tabular text-[#FF6B2C]">STREAMING // HTTP 206 PARTIAL CONTENT</div>
+                    </div>
+                </div>
+                <div class="w-full sm:flex-1 max-w-lg flex items-center gap-2">
+                    <audio id="html5AudioPlayer" controls class="w-full h-8 outline-none hidden"></audio>
+                    <video id="html5VideoPlayer" controls class="w-full max-h-48 rounded border border-[#252830] hidden bg-black"></video>
+                </div>
+            </div>
+
+            <!-- Search & Filter Bar -->
+            <div class="px-5 py-3 bg-[#111318] border-b border-[#252830] flex flex-wrap items-center justify-between gap-3">
+                <div class="relative flex-1 min-w-[240px]">
+                    <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8B92A5]"></i>
+                    <input type="text" id="librarySearchInput" oninput="libraryUI.filter(this.value)" placeholder="Search downloaded titles, channels..."
+                        class="w-full h-9 pl-9 pr-4 rounded rack-well text-xs font-mono-tabular text-[#F3F4F6] placeholder-[#484D5C] outline-none focus:border-[#FF6B2C]">
+                </div>
+                <div class="flex gap-1.5 text-xs">
+                    <button onclick="libraryUI.setFilter('all')" id="libFilterAll" class="px-3 py-1.5 rounded bg-[#1A1D24] text-[#FF6B2C] border border-[#FF6B2C]/50 font-mono-tabular font-bold cursor-pointer">All</button>
+                    <button onclick="libraryUI.setFilter('audio')" id="libFilterAudio" class="px-3 py-1.5 rounded bg-[#0A0B0E] text-[#8B92A5] hover:text-[#F3F4F6] border border-[#252830] font-mono-tabular font-bold cursor-pointer">Audio</button>
+                    <button onclick="libraryUI.setFilter('video')" id="libFilterVideo" class="px-3 py-1.5 rounded bg-[#0A0B0E] text-[#8B92A5] hover:text-[#F3F4F6] border border-[#252830] font-mono-tabular font-bold cursor-pointer">Video</button>
+                </div>
+            </div>
+
+            <!-- Library Table / Cards -->
+            <div id="libraryListContainer" class="flex-1 overflow-y-auto p-5 space-y-2.5 max-h-[55vh]">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none" style="z-index: 100;"></div>
 </body>
 </html>

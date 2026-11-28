@@ -35,3 +35,9 @@ settings.json
 archive.py
 archive.bat
 7zr.exe
+
+# Local SQLite database (contains history & proxy credentials)
+*.db
+*.db-wal
+*.db-shm
+local_downloader.db

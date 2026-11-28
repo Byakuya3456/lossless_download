@@ -1,89 +1,140 @@
-# Local Audio Downloader
+# Local Media & Audio Downloader (4K / Hi-Res)
 
-A high-fidelity, local-first web application for downloading audio from YouTube. Built to be stealthy, robust, and highly controllable, this downloader uses advanced anti-bot techniques (like dynamic cookie refreshing and IP rolling) to ensure stable batch playlist extraction without getting flagged or timed out.
+A high-fidelity, local-first web application for downloading high-definition video (up to 4K Ultra HD) and studio-grade audio from YouTube, Soundcloud, and Spotify. Built to be resilient, stealthy, and highly controllable, this downloader features a **production-grade IP/Proxy Rotation Subsystem**, asynchronous SQLite persistence, in-browser media playback, and automated anti-bot protections.
 
-## Features
+---
 
-- **Advanced Anti-Bot Measures**:
-  - **Dynamic Cookie Refreshing**: Automatically utilizes a headless browser (`undetected-chromedriver`) to refresh YouTube session cookies every 15 minutes, ensuring your session stays active in the background.
-  - **Persistent Browser Profile**: Saves your login state to a local `.yt_profile` to bypass "Sign in to confirm you're not a bot" blocks.
-  - **IP Rolling**: Optional proxy rotation. Add proxies to `proxies.txt` to randomize the connection IP per track.
-  - **Human Mimicry**: Randomized sleep delays (2-10 seconds) between actions to mimic real user behavior.
-- **High-Fidelity Audio Pipeline**:
-  - Extracts the **Highest Native Quality** (lossless/best VBR) available without re-encoding quality loss.
-  - Integrated with **FFmpeg** for professional-grade tagging, metadata cleanup, and thumbnail/cover art embedding.
-  - Smart title and metadata cleaning (strips annoying strings like "[Official Video]", "(Lyrics)", etc.).
-- **Unmatched Concurrency & Control**:
-  - **Serial Task Queue**: Enforces strict FIFO (First-In, First-Out) sequential downloading to prevent file-in-use errors (`WinError 32`) and keep your system stable.
-  - **Full UI Controls**: Pause, Resume, and Stop individual tracks—or control the entire batch globally.
-  - **Real-time Dashboard**: Track download percentage, ETA, speed, session health (when cookies were last refreshed), and active proxies via the beautiful, responsive backend-driven UI.
+## 🌟 Key Features
 
-## Requirements
+### 🛡️ Resilient Real-World IP/Proxy Rotation Subsystem
+- **Universal Multi-Source Support**:
+  - Free & Datacenter lists (`host:port` in `proxies.txt` or UI import).
+  - Authenticated private proxies (`user:pass@host:port` or `host:port:user:pass`).
+  - SOCKS4, SOCKS5, and `socks5h://` (remote DNS resolution preventing local DNS leaks).
+  - Commercial rotating gateways (Webshare, BrightData, Smartproxy) with dynamic per-session parameter injection (`user-session_<uuid>:pass@gateway:port`).
+- **Dual-Tier Live Canary Health Checks**:
+  - *Tier 1 (Universal Ping)*: `cloudflare.com/cdn-cgi/trace` verifies socket connectivity, proxy authentication, and retrieves the verified public exit IP.
+  - *Tier 2 (Target Domain Canary)*: `youtube.com/generate_204` verifies YouTube accessibility, detects HTTP 429/403/CAPTCHA blocks, and measures rolling TTFB latency (EWMA).
+- **4-State Circuit Breaker Finite State Machine**:
+  - `CLOSED` (Healthy, low latency, available for job leasing).
+  - `DEGRADED` (Transient high latency; deprioritized).
+  - `OPEN` (Quarantined with exponential backoff cooldown: $120s \to 1800s$).
+  - `HALF-OPEN` (Automated probe recovery after cooldown expiration).
+- **Track-Sticky (Job-Sticky) Proxy Leasing**:
+  - Solves the YouTube `googlevideo.com &ip=` cryptographic token trap by locking one verified proxy to a single job across metadata extraction, fragment downloads, and post-processing.
+- **Zero-Leak Auto-Switching Failover**:
+  - Automatically swaps proxies and retries downloads up to 3 times on transient network drops or blocks.
+  - Multi-tier fallback hierarchy: Primary Pool $\to$ Secondary Gateway $\to$ Direct Local IP (if enabled) $\to$ Safe Queue Pause (guarantees zero real IP leaks if direct fallback is disabled).
+- **Interactive Proxy Dashboard**:
+  - Real-time latency badges (<300ms Green, 300–800ms Amber, >800ms Orange, Dead Red).
+  - Direct connection fallback toggle switch (`allow_direct_fallback`).
+  - One-click batch import modal with auto-format detection.
+  - On-demand canary connectivity tests.
 
-- **Python 3.13+**
-- **FFmpeg & FFprobe (Bundled)**: This application now comes bundled with its own FFmpeg and FFprobe binaries in the `bin/` folder. No manual installation or PATH configuration is strictly required for core functionality.
-- **Google Chrome**: Required for `undetected-chromedriver` to create a persistent profile.
+### 🎬 Dual Video & Audio Download Pipelines
+- **4K Ultra HD & 1080p Video**:
+  - Select video quality (Best Available, 4K 2160p, 2K 1440p, Full HD 1080p, HD 720p, 480p).
+  - Container choices: MP4 (Universal), MKV (Matroska with multiple subtitle/audio stream support), or WebM.
+  - Automatic thumbnail embedding and video metadata tagging.
+- **Hi-Res Audio Pipeline**:
+  - Lossless & High-bitrate audio in MP3, FLAC, AAC (M4A), Opus, Ogg Vorbis, ALAC, WAV, and AIFF.
+  - Bitrate, sample rate (44.1 kHz to 192 kHz), and bit depth (16-bit, 24-bit, 32-bit, Float32) controls.
+  - Automatic 1:1 square album art cropping and ID3v2 metadata embedding.
+- **Turbo Speed Acceleration**:
+  - Native 4x concurrent fragment downloading (`concurrent_fragment_downloads = 4`) for 3x–5x faster DASH/HLS streaming.
 
-## Setup Instructions
+### 📋 Pre-Download Playlist Inspector & Track Picker
+- **Inspect Before Queueing**:
+  - Click "Inspect / Pick Tracks" or enter a playlist URL to inspect metadata before queueing.
+  - Multi-select checklist with "Select All" / "Deselect All" to download only desired tracks from large playlists.
+  - Pre-checks history to display "Downloaded" badges on already completed media.
 
-1. **Clone the repository** (or download the files to a local directory).
-2. **Set up a Virtual Environment**:
+### 🎧 In-Browser Media Library & Streaming Player
+- **Integrated Media Library**:
+  - Dedicated "Library" tab to browse, search, and manage downloaded music and videos.
+  - Displays file size, duration, format badge, and download timestamp.
+- **Instant In-Browser Streaming (HTTP 206 Partial Content)**:
+  - Built-in HTML5 player for seamless audio and video streaming.
+  - Native Range support allows scrubbing and seeking forward/backward without waiting for the full file to download.
+- **Library Management**:
+  - One-click file deletion from disk and download history.
+
+### 🍪 Stealth Anti-Bot & Cookie Management
+- **Native Browser Cookie Extraction**:
+  - Instant one-click extraction directly from your installed browser (Google Chrome, Microsoft Edge, Mozilla Firefox, Brave, or Opera) using `--cookies-from-browser`, bypassing heavy Selenium Chrome automation.
+- **Persistent Profile & Selenium Fallback**:
+  - Supports persistent login state via `.yt_profile` for manual login when required.
+- **One-Click Engine Updater**:
+  - Web UI button to check and upgrade `yt-dlp` to the latest release (`POST /api/engine/update`).
+
+### 💾 Robust Persistence & Windows Concurrency Safety
+- **SQLite WAL Database (`local_downloader.db`)**:
+  - Full asynchronous persistence via `aiosqlite` with connection pooling and crash recovery. All jobs, queue states, and download history survive server restarts.
+- **Windows File Lock Mitigation (`WinError 32`)**:
+  - Per-job isolated staging sandboxes (`downloads/.tmp_{job_id}/`) with NTFS path sanitization and exponential backoff file moves.
+- **Non-Blocking Architecture**:
+  - Offloads all synchronous `yt-dlp` extractions to thread pools (`AsyncExtractor`), keeping the FastAPI event loop, WebSockets, and UI responsive.
+
+---
+
+## 🚀 Setup Instructions
+
+1. **Clone or Download the Repository**:
    ```bash
-   python -m venv .venv
+   cd c:\Users\SRIJITH\Downloads\local-downloader
    ```
-3. **Activate the Virtual Environment**:
-   - Windows:
-     ```bash
-     .\.venv\Scripts\activate
+
+2. **Activate the Virtual Environment**:
+   - Windows PowerShell:
+     ```powershell
+     .\venv\Scripts\Activate.ps1
      ```
-   - macOS / Linux:
+   - Linux / macOS:
      ```bash
-     source .venv/bin/activate
+     source venv/bin/activate
      ```
-4. **Install Dependencies**:
+
+3. **Install Dependencies**:
    ```bash
    pip install -r requirements.txt
    ```
-5. **(Optional) Configure Proxies**:
-   - Open `proxies.txt` and add proxy URLs (one per line, e.g., `http://user:pass@ip:port` or `socks5://ip:port`). If you leave it empty, the app will use your direct connection.
 
-## Usage
+4. **Run the Test Suite (111 Tests)**:
+   ```bash
+   python -m pytest
+   ```
 
-1. **Start the Applicaton**:
-   With your virtual environment activated, run:
+5. **Start the Application**:
    ```bash
    python app.py
    ```
-2. **Access the Dashboard**:
-   Open a web browser and navigate to:
-   ```
-   http://localhost:8000
-   ```
-3. **Link Your Account (Important)**:
-   - On the web dashboard, click **Link Account** under the YouTube Account section.
-   - An automated Chrome window will appear. Sign in to your YouTube/Google account.(no need to sign-in just click the account link account button and make sure its turned green)
-   - Once signed in, you can close the window. The app saves your session securely in `.yt_profile` and uses it to extract audio smoothly. *You only have to do this once.*
-4. **Download Audio**:
-   - Paste a YouTube video or playlist URL into the input field.
-   - Click "Queue Download."
-   - The server will dynamically fetch and explode playlists into individual jobs, managing the downloads sequentially while updating the UI in real time.
 
-## Project Structure
+6. **Open the Web Dashboard**:
+   Navigate to [http://localhost:8000](http://localhost:8000) in your browser.
 
-- `app.py` - FastAPI backend, queuing mechanism, session management, and `yt-dlp` background runner.
-- `templates/index.html` - The frontend interactive dashboard (HTML/Tailwind CSS/JS).
-- `requirements.txt` - Python package dependencies.
-- `proxies.txt` - List of IPs for proxy rotation.
-- `cookies.txt` - Extracted runtime session cookies (auto-generated).
-- `.yt_profile/` - Internal Chrome profile data (auto-generated).
-- `bin/` - Bundled FFmpeg and FFprobe binaries for Windows.
-- `downloads/` - Default directory where your high-quality MP3 tracks are saved (now tracked in git).
+---
 
-## Notes & Troubleshooting
+## 📡 API Reference Summary
 
-- **Sign In Required / 403 Errors**: Make sure your account is linked. If downloads begin failing, click the "Refresh session" button in the UI or restart the server.
-- **File In Use Errors**: The application now forces strict sequential downloads to prevent multiple threads from colliding on the same temporary file.
-- **Bot Detection**: If you plan to download massive playlists frequently, it is highly recommended to fill `proxies.txt` with reliable residential/datacenter proxies.
+| Endpoint | Method | Description |
+|:---|:---:|:---|
+| `/` | `GET` | Main interactive web dashboard |
+| `/api/download` | `POST` | Queue a media download (audio or video, with proxy leasing) |
+| `/api/inspect` | `POST` | Non-blocking pre-download inspection for single items & playlists |
+| `/api/library` | `GET` | List downloaded media library with disk file validation |
+| `/api/stream/{video_id}` | `GET` | Stream media with HTTP 206 Partial Content Range support |
+| `/api/library/{video_id}` | `DELETE` | Remove media from library and optionally delete file |
+| `/api/proxies` | `GET` | List all managed proxies with live latency and circuit states |
+| `/api/proxies` | `POST` | Batch import proxies (auto-detects formats & triggers canaries) |
+| `/api/proxies/{proxy_id}` | `DELETE` | Remove a proxy from the pool and SQLite database |
+| `/api/proxies/test` | `POST` | Trigger on-demand canary check (all or specific proxy) |
+| `/api/proxies/config` | `GET / POST`| View or update proxy rotation strategy and fallback policy |
+| `/api/cookies/browsers` | `GET` | List browsers supported for native cookie extraction |
+| `/api/cookies/extract` | `POST` | Extract cookies from Chrome, Edge, Firefox, Brave, or Opera |
+| `/api/engine/update` | `POST` | Upgrade `yt-dlp` to the latest upstream release |
+| `/ws/jobs` | `WebSocket` | Real-time stream of job progress, queue states, and proxy telemetry |
 
-## License
+---
+
+## 📄 License
 MIT License
