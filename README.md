@@ -79,18 +79,56 @@ A high-fidelity, local-first web application for downloading high-definition vid
 
 ## 🚀 Setup Instructions
 
-1. **Clone or Download the Repository**:
+### Option 1: Run with Docker (Out-of-the-Box, Recommended)
+
+The container image bundles Python 3.11, `ffmpeg`, and all dependencies, and runs hardened as a non-root user (`appuser`) bound strictly to `127.0.0.1:8000`.
+
+#### Using Docker Compose
+```bash
+git clone https://github.com/Byakuya3456/lossless_download.git
+cd lossless_download
+docker compose up -d --build
+```
+Open [http://localhost:8000](http://localhost:8000) in your browser. Downloaded files are saved to `./downloads`.
+
+To stop the container:
+```bash
+docker compose down
+```
+
+#### Using Standalone Docker CLI
+```bash
+docker build -t local-downloader .
+docker run -d \
+  --name local-downloader \
+  --init \
+  -p 127.0.0.1:8000:8000 \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  -v "$(pwd)/downloads:/app/downloads" \
+  local-downloader
+```
+> **Optional Database & Settings Persistence:** To persist SQLite history/proxies across container rebuilds, create the files on the host first (`touch local_downloader.db && echo '{}' > settings.json`) and mount `-v "$(pwd)/local_downloader.db:/app/local_downloader.db" -v "$(pwd)/settings.json:/app/settings.json"`.
+
+---
+
+### Option 2: Run Locally (Python Virtual Environment)
+
+1. **Clone the Repository**:
    ```bash
-   cd c:\Users\SRIJITH\Downloads\local-downloader
+   git clone https://github.com/Byakuya3456/lossless_download.git
+   cd lossless_download
    ```
 
-2. **Activate the Virtual Environment**:
+2. **Create & Activate a Virtual Environment**:
    - Windows PowerShell:
      ```powershell
+     python -m venv venv
      .\venv\Scripts\Activate.ps1
      ```
    - Linux / macOS:
      ```bash
+     python3 -m venv venv
      source venv/bin/activate
      ```
 
@@ -99,7 +137,7 @@ A high-fidelity, local-first web application for downloading high-definition vid
    pip install -r requirements.txt
    ```
 
-4. **Run the Test Suite (111 Tests)**:
+4. **Run the Test Suite (122 Tests)**:
    ```bash
    python -m pytest
    ```
@@ -123,6 +161,7 @@ A high-fidelity, local-first web application for downloading high-definition vid
 | `/api/inspect` | `POST` | Non-blocking pre-download inspection for single items & playlists |
 | `/api/library` | `GET` | List downloaded media library with disk file validation |
 | `/api/stream/{video_id}` | `GET` | Stream media with HTTP 206 Partial Content Range support |
+| `/api/library` | `DELETE` | Clear all media from library and optionally delete files |
 | `/api/library/{video_id}` | `DELETE` | Remove media from library and optionally delete file |
 | `/api/proxies` | `GET` | List all managed proxies with live latency and circuit states |
 | `/api/proxies` | `POST` | Batch import proxies (auto-detects formats & triggers canaries) |

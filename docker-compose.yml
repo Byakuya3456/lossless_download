@@ -1,14 +1,20 @@
-version: '3.8'
 services:
   local-downloader:
     build: .
     container_name: local-downloader
     restart: unless-stopped
+    init: true
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./downloads:/app/downloads
-      - ./settings.json:/app/settings.json
     environment:
       - PYTHONUNBUFFERED=1
       - HOST=0.0.0.0
+      - PORT=8000
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
