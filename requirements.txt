@@ -1,5 +1,5 @@
 fastapi>=0.115.0
-uvicorn>=0.32.0
+uvicorn>=0.55.0
 yt-dlp
 selenium>=4.25.0
 webdriver-manager>=4.0.2
