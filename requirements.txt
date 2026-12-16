@@ -1,6 +1,6 @@
 fastapi>=0.115.0
 uvicorn>=0.32.0
-yt-dlp
+yt-dlp[default]
 selenium>=4.25.0
 webdriver-manager>=4.0.2
 undetected-chromedriver>=3.5.5

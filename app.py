@@ -89,8 +89,10 @@ DEFAULT_DOWNLOAD_PATH = os.path.join(BASE_DIR, "downloads")
 YT_PROFILE_DIR = os.path.join(BASE_DIR, ".yt_profile")
 COOKIES_FILE = os.path.join(BASE_DIR, "cookies.txt")
 BIN_DIR = os.path.join(BASE_DIR, "bin")
-FFMPEG_EXE = os.path.join(BIN_DIR, "ffmpeg.exe")
-FFPROBE_EXE = os.path.join(BIN_DIR, "ffprobe.exe")
+_local_ffmpeg = os.path.join(BIN_DIR, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+_local_ffprobe = os.path.join(BIN_DIR, "ffprobe.exe" if os.name == "nt" else "ffprobe")
+FFMPEG_EXE = _local_ffmpeg if os.path.exists(_local_ffmpeg) else (shutil.which("ffmpeg") or "ffmpeg")
+FFPROBE_EXE = _local_ffprobe if os.path.exists(_local_ffprobe) else (shutil.which("ffprobe") or "ffprobe")
 HISTORY_FILE = os.path.join(BASE_DIR, "history.txt")
 
 if not os.path.exists(HISTORY_FILE):
@@ -198,8 +200,17 @@ if os.path.exists(BIN_DIR) and BIN_DIR not in os.environ.get('PATH', ''):
 def load_settings():
     if os.path.exists(SETTINGS_FILE):
         try:
-            with open(SETTINGS_FILE, "r") as f:
-                return json.load(f)
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            dl_path = (data.get("download_path") or "").strip()
+            # Guard against cross-OS paths (e.g., Windows C:\ path inside Linux/Docker)
+            if dl_path and not (os.name != "nt" and re.match(r"^[A-Za-z]:[\\/]", dl_path)):
+                try:
+                    os.makedirs(dl_path, exist_ok=True)
+                    data["download_path"] = dl_path
+                    return data
+                except Exception:
+                    pass
         except Exception:
             pass
     return {"download_path": DEFAULT_DOWNLOAD_PATH}
@@ -978,6 +989,12 @@ def run_download(job_id: str, req: DownloadRequest, download_path: str):
             }
             v_format_str = quality_map.get(video_quality, "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best")
 
+            js_runtimes: Dict[str, Dict[str, Any]] = {}
+            if shutil.which("deno"):
+                js_runtimes["deno"] = {}
+            if shutil.which("node"):
+                js_runtimes["node"] = {}
+
             if media_type == "video":
                 ydl_opts = {
                     'format': v_format_str,
@@ -997,21 +1014,10 @@ def run_download(job_id: str, req: DownloadRequest, download_path: str):
                     'no_warnings': False,
                     'nocheckcertificate': True,
                     'ignoreerrors': False,
-                    'extractor_args': {
-                        'youtube': {
-                            'player_client': ['android', 'ios', 'web_embedded'],
-                        }
-                    },
-                    'http_headers': {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-                        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-                        'Accept-Language': 'en-US,en;q=0.9',
-                        'Referer': 'https://www.google.com/',
-                    }
                 }
             else:
                 ydl_opts = {
-                    'format': 'bestaudio/best',
+                    'format': 'bestaudio[ext!=mhtml]/bestaudio/best',
                     'ffmpeg_location': FFMPEG_EXE,
                     'outtmpl': os.path.join(str(workspace), '%(title).100s [%(id)s].%(ext)s'),
                     'restrictfilenames': True,
@@ -1032,18 +1038,9 @@ def run_download(job_id: str, req: DownloadRequest, download_path: str):
                     'no_warnings': False,
                     'nocheckcertificate': True,
                     'ignoreerrors': False,
-                    'extractor_args': {
-                        'youtube': {
-                            'player_client': ['android', 'ios', 'web_embedded'],
-                        }
-                    },
-                    'http_headers': {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-                        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-                        'Accept-Language': 'en-US,en;q=0.9',
-                        'Referer': 'https://www.google.com/',
-                    }
                 }
+            if js_runtimes:
+                ydl_opts['js_runtimes'] = js_runtimes
 
             if proxy_url:
                 ydl_opts['proxy'] = proxy_url
@@ -1210,7 +1207,7 @@ def run_download(job_id: str, req: DownloadRequest, download_path: str):
                 proxy_manager.release_proxy(current_lease)
                 current_lease = None
 
-            final_err = last_error_message or "Download failed after proxy retries."
+            final_err = strip_ansi(last_error_message or "Download failed after proxy retries.")
             if attempt > max_retries:
                 final_err = f"Failed after {max_retries} proxy retries. Last error: {final_err}"
 
@@ -2406,6 +2403,10 @@ class CookieExtractRequest(BaseModel):
     browser: str = "chrome"
 
 
+class CookieUploadRequest(BaseModel):
+    content: str
+
+
 @app.get("/api/cookies/browsers")
 async def list_supported_browsers():
     """Lists browsers supported for native --cookies-from-browser extraction."""
@@ -2413,6 +2414,35 @@ async def list_supported_browsers():
         "status": "success",
         "browsers": ["chrome", "edge", "firefox", "brave", "opera", "chromium", "vivaldi"]
     }
+
+
+@app.post("/api/cookies/upload")
+async def upload_cookies_file(req: CookieUploadRequest):
+    """Accepts Netscape-format cookies.txt content (for Docker / headless environments)."""
+    content = (req.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Cookie file content is empty")
+    if len(content) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Cookie file exceeds 2 MB limit")
+
+    valid_lines = [
+        ln for ln in content.splitlines()
+        if ln.strip() and not ln.strip().startswith("#") and "\t" in ln
+    ]
+    if not valid_lines:
+        raise HTTPException(status_code=400, detail="Invalid Netscape cookies.txt format (no tab-delimited cookie rows found)")
+
+    try:
+        with open(COOKIES_FILE, "w", encoding="utf-8", newline="\n") as f:
+            if not content.startswith("# Netscape HTTP Cookie File"):
+                f.write("# Netscape HTTP Cookie File\n")
+            f.write(content + "\n")
+        global LAST_COOKIE_REFRESH
+        LAST_COOKIE_REFRESH = time.time()
+        return {"status": "success", "message": f"Imported {len(valid_lines)} session cookie(s)"}
+    except Exception as e:
+        print(f"Cookie upload failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save cookies file")
 
 
 @app.post("/api/cookies/extract")
@@ -2425,6 +2455,12 @@ async def extract_browser_cookies(req: CookieExtractRequest):
     valid_browsers = ["chrome", "edge", "firefox", "brave", "opera", "chromium", "vivaldi"]
     if browser not in valid_browsers:
         raise HTTPException(status_code=400, detail=f"Unsupported browser '{browser}'")
+
+    if os.path.exists("/.dockerenv"):
+        return {
+            "status": "error",
+            "message": "Browser auto-extraction is unavailable inside Docker because host browsers are isolated. Export cookies.txt on your host and use 'Import cookies.txt'."
+        }
 
     def _do_extract():
         cmd = [

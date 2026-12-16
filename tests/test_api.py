@@ -16,8 +16,9 @@ def test_api_get_settings(api_client):
     assert "download_path" in data
     assert os.path.exists(data["download_path"]) or isinstance(data["download_path"], str)
 
-def test_api_update_settings_valid(api_client, tmp_path):
-    """Test updating download_path with valid directory."""
+def test_api_update_settings_valid(api_client, tmp_path, monkeypatch):
+    """Test updating download_path with valid directory without mutating real settings.json."""
+    monkeypatch.setattr("app.SETTINGS_FILE", str(tmp_path / "settings.json"))
     new_dir = tmp_path / "custom_downloads"
     new_dir.mkdir(parents=True, exist_ok=True)
 

@@ -147,6 +147,20 @@ def test_extract_browser_cookies_invalid_browser(client):
     assert res.status_code == 400
     assert "unsupported" in res.json()["detail"].lower()
 
+
+def test_upload_cookies_validation_and_success(client, tmp_path, monkeypatch):
+    bad_res = client.post("/api/cookies/upload", json={"content": "not a valid cookie file"})
+    assert bad_res.status_code == 400
+
+    cookie_dest = tmp_path / "cookies.txt"
+    monkeypatch.setattr("app.COOKIES_FILE", str(cookie_dest))
+    sample = ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tSID\tabc123xyz\n"
+    ok_res = client.post("/api/cookies/upload", json={"content": sample})
+    assert ok_res.status_code == 200
+    assert ok_res.json()["status"] == "success"
+    assert cookie_dest.exists()
+    assert "SID\tabc123xyz" in cookie_dest.read_text(encoding="utf-8")
+
 def test_video_download_request_schema():
     from models.job import DownloadRequest
     req = DownloadRequest(

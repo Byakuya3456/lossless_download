@@ -109,10 +109,17 @@ docker run -d \
   local-downloader
 ```
 > **Optional Database & Settings Persistence:** To persist SQLite history/proxies across container rebuilds, create the files on the host first (`touch local_downloader.db && echo '{}' > settings.json`) and mount `-v "$(pwd)/local_downloader.db:/app/local_downloader.db" -v "$(pwd)/settings.json:/app/settings.json"`.
+>
+> **Session Cookies in Docker:** Host browsers are isolated from the container, so use **Import `cookies.txt`** in the **Session Vault** panel to upload an exported Netscape `cookies.txt` file directly.
 
 ---
 
-### Option 2: Run Locally (Python Virtual Environment)
+### Option 2: Run Locally (Windows One-Click or Manual Python)
+
+#### Windows One-Click Launcher (`run.bat`)
+Double-click `run.bat` (or run `.\run.bat` in PowerShell). On first run it creates `venv`, installs dependencies from `requirements.txt` once, starts the server on `http://127.0.0.1:8000`, and opens your browser. Subsequent launches skip `pip install` unless `requirements.txt` changes.
+
+#### Manual Setup
 
 1. **Clone the Repository**:
    ```bash
