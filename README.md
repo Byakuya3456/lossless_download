@@ -79,9 +79,17 @@ A high-fidelity, local-first web application for downloading high-definition vid
 
 ## 🚀 Setup Instructions
 
-### Option 1: Run with Docker (Out-of-the-Box, Recommended)
+### Option 1: Quick Start from GitHub Release (Windows)
+1. Download the latest `lossless_download-v*.zip` from [GitHub Releases](https://github.com/Byakuya3456/lossless_download/releases) and extract it.
+2. Double-click **`run.bat`** (requires Python 3.11+ on `PATH`; `ffmpeg` is already bundled in `bin/`).
+   - On first launch, `run.bat` creates `venv`, installs dependencies from `requirements.txt` once, starts the server on `http://127.0.0.1:8000`, and opens your browser.
+   - Subsequent launches skip dependency installation unless `requirements.txt` changes.
 
-The container image bundles Python 3.11, `ffmpeg`, and all dependencies, and runs hardened as a non-root user (`appuser`) bound strictly to `127.0.0.1:8000`.
+---
+
+### Option 2: Run with Docker (Out-of-the-Box)
+
+The container image bundles Python 3.11, `ffmpeg`, `nodejs` (for `yt-dlp` YouTube JS challenges), and all dependencies, and runs hardened as a non-root user (`appuser`) bound strictly to `127.0.0.1:8000`.
 
 #### Using Docker Compose
 ```bash
@@ -110,16 +118,11 @@ docker run -d \
 ```
 > **Optional Database & Settings Persistence:** To persist SQLite history/proxies across container rebuilds, create the files on the host first (`touch local_downloader.db && echo '{}' > settings.json`) and mount `-v "$(pwd)/local_downloader.db:/app/local_downloader.db" -v "$(pwd)/settings.json:/app/settings.json"`.
 >
-> **Session Cookies in Docker:** Host browsers are isolated from the container, so use **Import `cookies.txt`** in the **Session Vault** panel to upload an exported Netscape `cookies.txt` file directly.
+> **Session Cookies in Docker:** Host browsers are isolated from the container, so open **Settings, Storage & Session Cookies** in the UI and use **Import `cookies.txt`** to upload an exported Netscape `cookies.txt` file directly.
 
 ---
 
-### Option 2: Run Locally (Windows One-Click or Manual Python)
-
-#### Windows One-Click Launcher (`run.bat`)
-Double-click `run.bat` (or run `.\run.bat` in PowerShell). On first run it creates `venv`, installs dependencies from `requirements.txt` once, starts the server on `http://127.0.0.1:8000`, and opens your browser. Subsequent launches skip `pip install` unless `requirements.txt` changes.
-
-#### Manual Setup
+### Option 3: Manual Local Setup (Python Virtual Environment)
 
 1. **Clone the Repository**:
    ```bash
@@ -138,13 +141,14 @@ Double-click `run.bat` (or run `.\run.bat` in PowerShell). On first run it creat
      python3 -m venv venv
      source venv/bin/activate
      ```
+   *(On Linux/macOS, ensure `ffmpeg` is installed via your package manager, e.g. `sudo apt install ffmpeg` or `brew install ffmpeg`.)*
 
 3. **Install Dependencies**:
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Run the Test Suite (122 Tests)**:
+4. **Run the Test Suite (123 Tests)**:
    ```bash
    python -m pytest
    ```
@@ -155,7 +159,7 @@ Double-click `run.bat` (or run `.\run.bat` in PowerShell). On first run it creat
    ```
 
 6. **Open the Web Dashboard**:
-   Navigate to [http://localhost:8000](http://localhost:8000) in your browser.
+   Navigate to [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. Optional folder, `yt-dlp` update, and cookie controls are available under **Settings, Storage & Session Cookies**.
 
 ---
 
